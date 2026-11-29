@@ -372,14 +372,24 @@ export const register: Register = on => {
       const strong = Math.max(0, Math.min(inner - 1, Math.round(fill * (inner - 1))))
 
       return (
-        <Box flexDirection="row">
-          <Text color={color}>●{'▬'.repeat(strong)}</Text>
-          <Text color={color}>{'─'.repeat(inner - 1 - strong)}</Text>
+        <Box flexDirection="row" overflow="hidden">
+          <Text color={color} wrap="clip">
+            ●{'▬'.repeat(strong)}
+          </Text>
+          <Text color={color} wrap="clip">
+            {'─'.repeat(inner - 1 - strong)}
+          </Text>
         </Box>
       )
     }
 
-    const sep = <Text dimColor>{'─'.repeat(cols)}</Text>
+    const sep = (
+      <Box overflow="hidden">
+        <Text dimColor wrap="clip">
+          {'─'.repeat(cols)}
+        </Text>
+      </Box>
+    )
 
     const field = (label: string, ...value: (JSX.Element | false)[]) => (
       <Box flexDirection="row">
@@ -535,7 +545,7 @@ export const register: Register = on => {
               const filled = Math.round((m.done / Math.max(1, m.total)) * 10)
 
               return (
-                <Box flexDirection="row">
+                <Box flexDirection="row" overflow="hidden">
                   <Text color={isDone ? 'success' : 'warning'}>{isDone ? '✓' : m.running > 0 ? '▶' : '○'} </Text>
                   <Text bold={m.running > 0} dimColor={isDone} wrap="truncate-end">
                     {`${m.module} ${m.title}`.slice(0, TITLE_WIDTH + 3).padEnd(TITLE_WIDTH + 3)}{' '}
@@ -602,7 +612,7 @@ export const register: Register = on => {
 
             return (
               <Box flexDirection="column">
-                <Box flexDirection="row">
+                <Box flexDirection="row" overflow="hidden">
                   <Text color={tone}>{isHung ? '⚠' : isBad ? '✗' : isLive ? '▶' : '✓'} </Text>
                   <Text bold={isLive} dimColor={!isLive && !isBad}>
                     {label.slice(0, TITLE_WIDTH + 3).padEnd(TITLE_WIDTH + 3)}{' '}

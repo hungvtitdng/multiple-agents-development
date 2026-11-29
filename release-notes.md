@@ -4,7 +4,7 @@
 - **Chấm chất lượng ở S5**: task gọi challenger và có `E2E: PASS` thì challenger tự chạy lại `agent-db.sh e2e <task-id>`, xem ảnh ở mọi chiều rộng, chấm 4 phương diện (Hoàn thiện / Hoạt động / Giao diện / Mã nguồn), mỗi cái 1-5. Điểm < 4 thành bước sửa trong vòng converge; hết 2 vòng vẫn < 4 thì task `BLOCKED`, Lead không override.
 - TASK.md có dòng mới `- Điểm chất lượng:` (vd `4/5/4/4`, hoặc `N/A`); hook chặn sang S6 khi thiếu điểm, có điểm < 4, hoặc ghi `N/A` trong khi `E2E: PASS` + `Converge: CONVERGED`.
 - Challenger được đọc `docs/testing/evidence/` (ảnh chụp app); phần còn lại của `docs/` vẫn bị chặn.
-- **Lệnh mới `/agent-team:logic [--fable | --opus | --sonnet | --haiku] [<module>]`**: dựng `docs/logic-review.html` cho client duyệt Đúng / Sai / Góp ý. Kiểm độ phủ: `.claude/agent-team/logic.py check`. Nhập kết quả client: `/agent-team:logic import <file.json>`.
+- **Lệnh mới `/agent-team:logic [--fable | --opus | --sonnet | --haiku] [<module>]`**: dựng `docs/logic-review.html` cho client duyệt Đúng / Sai / Góp ý. Kiểm độ phủ + kiểm thật: `.claude/agent-team/logic.py check`; còn thiếu thì chỉ ra `docs/logic-draft.html`. Cần `APP_START_CMD` + `E2E_CMD` trong config để bấm thử trên app. Nhập kết quả client: `/agent-team:logic import <file.json>`.
 
 ## Cần làm tay
 - `/plugin marketplace update kevin-agent-team` rồi mở phiên mới.

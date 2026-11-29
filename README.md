@@ -247,7 +247,8 @@ Task con         T-1..n: /agent-team:task docs/product/modules/<tên> T-<n>, l�
 ## Gửi client duyệt logic (`/agent-team:logic`)
 
 - `/agent-team:logic [--fable | --opus | --sonnet | --haiku] [<module>]`: Scout đọc KB → schema → BE → FE → test / job / config, ghi `docs/logic/*.md`, dựng `docs/logic-review.html` (tổng quan, vai trò, luồng, từng trang, dữ liệu, trạng thái, quy tắc, việc tự động, chỗ chưa khớp, câu hỏi). Cờ chọn model đọc; không ghi cờ = `fable`, không có thì `opus`.
-- `logic.py check` chặn báo đủ khi còn file code chưa mục nào dẫn tới, bảng chưa có mục, trang thiếu 1 trong 5 phần, mục thiếu nhãn / nguồn. File không có logic ghi `docs/logic/skip.md` kèm lý do.
+- `logic.py check` chặn báo đủ khi còn file code chưa mục nào dẫn tới, bảng chưa có mục, trang chưa có mục riêng hoặc thiếu 1 trong 8 phần (mục đích, ai vào, thấy gì, làm được gì, kiểm tra nhập, sau khi làm, đi tới, trường hợp đặc biệt), quy tắc thiếu ví dụ, luồng / trạng thái thiếu sơ đồ, mục thiếu nhãn / nguồn. File không có logic ghi `docs/logic/skip.md` kèm lý do.
+- **Bắt buộc kiểm thật trước khi gửi client**: mỗi quy tắc, trạng thái, luồng phải có `Đã kiểm: Test tự động` (kèm file test:dòng, bộ test pass) hoặc `Bấm thử trên app` (kèm ảnh trong `docs/testing/evidence/logic/`); mỗi trang phải được bấm thử từng nút trên bản DB sao chép. Còn mục chưa kiểm → chỉ ra `docs/logic-draft.html` ghi "KHÔNG GỬI CLIENT", không có `logic-review.html`.
 - Client mở HTML, chọn Đúng / Sai / Góp ý từng mục, bấm "Xuất kết quả", gửi lại file `.json` → `/agent-team:logic import <file.json>` ghi `docs/logic/review.md` và Backlog.
 
 ## Hỏi về logic dự án (`/agent-team:ask <câu hỏi>`)

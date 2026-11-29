@@ -24,7 +24,9 @@ board = load("board.py")
 
 LOGIC_DIR = "docs/logic"
 REPORT = "docs/logic-review.html"
-NOT_ITEM_FILES = ("skip.md", "review.md")
+DRAFT = "docs/logic-draft.html"
+TEST_RUN = "test-run.md"
+NOT_ITEM_FILES = ("skip.md", "review.md", "pages.md", TEST_RUN)
 SECTIONS = [
     ("OV", "Tổng quan"),
     ("ROLE", "Vai trò và quyền"),
@@ -40,7 +42,26 @@ SECTIONS = [
 REQUIRED_KINDS = ("OV", "ROLE", "F", "PG", "DB", "BR")
 NO_LABEL_KINDS = ("X", "Q")
 NO_SOURCE_KINDS = ("OV", "Q")
-PAGE_PARTS = ("Ai vào", "Thấy gì", "Làm được gì", "Kiểm tra nhập", "Trường hợp đặc biệt")
+PARTS = {
+    "PG": ("Mục đích", "Ai vào", "Thấy gì", "Làm được gì", "Kiểm tra nhập", "Sau khi làm", "Đi tới", "Trường hợp đặc biệt"),
+    "BR": ("Khi nào", "Ngoại lệ", "Ví dụ"),
+}
+BY_TEST, BY_ACTION, BY_OPEN, NOT_POSSIBLE = "Test tự động", "Bấm thử trên app", "Mở trên app", "Không kiểm được"
+WAYS = (BY_TEST, BY_ACTION, BY_OPEN, NOT_POSSIBLE)
+VERIFY = {
+    "BR": (BY_TEST, BY_ACTION),
+    "ST": (BY_TEST, BY_ACTION),
+    "F": (BY_TEST, BY_ACTION),
+    "PG": (BY_ACTION,),
+    "ROLE": (BY_TEST, BY_ACTION, BY_OPEN),
+    "JOB": (BY_TEST, BY_ACTION, NOT_POSSIBLE),
+}
+VERIFY_RE = re.compile(r"(?m)^\**Đã kiểm\**\s*:\s*(.+)$")
+NO_ACTION_RE = re.compile(r"\*\*Làm được gì:\*\*\s*Không có")
+TEST_PATH_RE = re.compile(r"(^|/)(tests?|specs?|e2e|__tests__|cypress|playwright)/|\.(test|spec)\.\w+$|_(test|spec)\.\w+$")
+EVIDENCE_RE = re.compile(r"docs/testing/evidence/[\w./-]*\w")
+DIAGRAM_KINDS = ("F", "ST")
+TABLE_KINDS = ("DB",)
 LABELS = ("Chắc chắn", "Suy đoán")
 ITEM_RE = re.compile(
     r"(?m)^### ((?:%s)-[\w-]+) · (.+?)(?: \[(%s)\])?[ \t]*$" % ("|".join(k for k, _ in SECTIONS), "|".join(LABELS)))
@@ -92,11 +113,32 @@ def items_of(root):
     return out
 
 
-def skipped(root):
-    text = kb.read(root, f"{LOGIC_DIR}/skip.md") or ""
+def rows_of(root, name):
+    text = kb.read(root, f"{LOGIC_DIR}/{name}") or ""
     rows = [[c.strip().strip("`") for c in ln.strip().strip("|").split("|")]
             for ln in text.splitlines() if ln.strip().startswith("|")]
-    return [r[0] for r in rows[2:] if len(r) > 1 and r[0] and r[1]]
+    return rows[2:]
+
+
+def skipped(root):
+    return [r[0] for r in rows_of(root, "skip.md") if len(r) > 1 and r[0] and r[1]]
+
+
+def page_list_problems(root, items):
+    rows = [r for r in rows_of(root, "pages.md") if len(r) > 2 and r[0]]
+    if not rows:
+        return [f"chưa có {LOGIC_DIR}/pages.md (bảng Route | Trang | Mã: mọi trang của app, mỗi trang 1 mã PG-)"]
+    listed = [r[2] for r in rows]
+    pages = {i["id"] for i in items if i["kind"] == "PG"}
+    miss = []
+    if set(listed) - pages:
+        miss.append(f"trang trong pages.md chưa có mục: {some(set(listed) - pages)}")
+    if pages - set(listed):
+        miss.append(f"mục PG- chưa có trong pages.md: {some(pages - set(listed))}")
+    shared = {x for x in listed if listed.count(x) > 1}
+    if shared:
+        miss.append(f"nhiều trang gộp chung 1 mục (mỗi trang 1 mục riêng): {some(shared)}")
+    return miss
 
 
 def is_skipped(name, patterns):
@@ -135,12 +177,38 @@ def some(names):
     return ", ".join(names[:SHOWN]) + more
 
 
+def verified(item):
+    m = VERIFY_RE.search(item["body"])
+    text = m.group(1).strip() if m else ""
+    way = next((w for w in WAYS if text.startswith(w)), None)
+    return way, text[len(way):].lstrip(" ·:-") if way else text
+
+
+def verify_problem(root, item):
+    allowed = VERIFY.get(item["kind"])
+    if not allowed:
+        return None
+    if item["kind"] == "PG" and NO_ACTION_RE.search(item["body"]):
+        allowed += (BY_OPEN,)
+    way, proof = verified(item)
+    if way not in allowed:
+        return f"chưa kiểm thật (cần dòng 'Đã kiểm: {' / '.join(allowed)} · <bằng chứng>')"
+    if way == BY_TEST and not any(TEST_PATH_RE.search(path) for path, _ in kb.CITE_RE.findall(proof)):
+        return "ghi Test tự động nhưng thiếu file test:dòng"
+    if way in (BY_ACTION, BY_OPEN) and not any(os.path.isfile(os.path.join(root, e)) for e in EVIDENCE_RE.findall(proof)):
+        return "thiếu file bằng chứng trong docs/testing/evidence/"
+    if way == NOT_POSSIBLE and len(proof) < 10:
+        return "ghi Không kiểm được nhưng thiếu lý do"
+    return None
+
+
 def todo(root):
     skip = skipped(root)
     everything = "\n".join(i["body"] for i in items_of(root))
     cited = {path for path, _ in kb.CITE_RE.findall(everything)}
     files = [f for f in code_files(root) if f not in cited and not is_skipped(f, skip)]
-    return files, sorted(t for t in tables(root) if not is_skipped(t, skip))
+    names = sorted(t for t in tables(root) if not is_skipped(t, skip))
+    return files, names, [i["id"] for i in items_of(root) if verify_problem(root, i)]
 
 
 def missing(root):
@@ -163,9 +231,25 @@ def missing(root):
     if no_source:
         miss.append(f"thiếu nguồn file:dòng: {some(no_source)}")
     for item in items:
-        gone = [p for p in PAGE_PARTS if item["kind"] == "PG" and f"**{p}:**" not in item["body"]]
+        gone = [p for p in PARTS.get(item["kind"], ()) if f"**{p}:**" not in item["body"]]
         if gone:
             miss.append(f"{item['id']} thiếu phần: {', '.join(gone)}")
+    no_diagram = {i["id"] for i in items if i["kind"] in DIAGRAM_KINDS and "```mermaid" not in i["body"]}
+    if no_diagram:
+        miss.append(f"thiếu sơ đồ mermaid: {some(no_diagram)}")
+    no_table = {i["id"] for i in items if i["kind"] in TABLE_KINDS and not re.search(r"(?m)^\s*\|", i["body"])}
+    if no_table:
+        miss.append(f"thiếu bảng trường dữ liệu: {some(no_table)}")
+    miss += page_list_problems(root, items)
+    unverified = {}
+    for item in items:
+        problem = verify_problem(root, item)
+        if problem:
+            unverified.setdefault(problem, set()).add(item["id"])
+    miss += [f"{problem}: {some(ids)}" for problem, ids in unverified.items()]
+    by_test = any(verified(i)[0] == BY_TEST for i in items)
+    if by_test and "Kết quả: PASS" not in (kb.read(root, f"{LOGIC_DIR}/{TEST_RUN}") or ""):
+        miss.append(f"có mục ghi Test tự động nhưng {LOGIC_DIR}/{TEST_RUN} chưa có dòng 'Kết quả: PASS' (chạy bộ test, ghi lệnh + kết quả)")
     everything = "\n".join(i["body"] for i in items)
     bad, _ = kb.cite_problems(root, everything, kb.repos(root))
     miss += [f"nguồn sai: {b}" for b in bad[:SHOWN]]
@@ -219,7 +303,9 @@ def body_html(body, root):
                 break
         if block:
             continue
-        if SOURCE_LINE_RE.match(stripped):
+        if VERIFY_RE.match(stripped):
+            sources.append(stripped)
+        elif SOURCE_LINE_RE.match(stripped):
             sources.append(stripped.split(":", 1)[1].strip())
         elif stripped.startswith("#### "):
             out.append(f"<h4>{board.md_inline(stripped[5:])}</h4>")
@@ -244,6 +330,7 @@ article h3{margin:0 0 6px;font-size:16px}
 .id{color:#667085;font-weight:400;font-size:13px;margin-right:6px}
 .tag{font-size:12px;border-radius:10px;padding:1px 8px;margin-left:6px;background:#ecfdf3;color:#067647}
 .tag.guess{background:#fffaeb;color:#b54708}
+.tag.way{background:#eff8ff;color:#175cd3}.tag.none{background:#fef3f2;color:#b42318}
 table{border-collapse:collapse;margin:8px 0;width:100%}
 th,td{border:1px solid #e4e7ec;padding:6px 9px;text-align:left;vertical-align:top}th{background:#eef4ff}
 code{background:#f2f4f7;padding:1px 4px;border-radius:4px;font-size:13px}
@@ -299,6 +386,11 @@ MERMAID_CDN = ('<script type="module">import mermaid from "https://cdn.jsdelivr.
 def article_html(item, root):
     guess = item["label"] == "Suy đoán" or item["kind"] in NO_LABEL_KINDS
     tag = f'<span class="tag{" guess" if item["label"] == "Suy đoán" else ""}">{item["label"]}</span>' if item["label"] else ""
+    way, proof = verified(item)
+    if way == NOT_POSSIBLE:
+        tag += f'<span class="tag none">Chưa kiểm được: {board.esc(proof)}</span>'
+    elif way:
+        tag += f'<span class="tag way">Đã kiểm: {way}</span>'
     radios = "".join(f'<label><input type="radio" name="{item["id"]}" value="{v}"> {text}</label>' for v, text in VERDICTS.items())
     return (f'<article id="{item["id"]}" class="{"is-guess" if guess else ""}">'
             f'<h3><span class="id">{item["id"]}</span>{board.md_inline(item["title"])}{tag}</h3>'
@@ -311,7 +403,7 @@ def build(root, title):
     used = [(kind, name, [i for i in items if i["kind"] == kind]) for kind, name in SECTIONS]
     used = [u for u in used if u[2]]
     nav = "".join(f'<a href="#s-{kind}">{board.esc(name)} ({len(rows)})</a>' for kind, name, rows in used)
-    warn = ('<div class="warn"><strong>Bản này chưa soi hết code.</strong><ul>'
+    warn = ('<div class="warn"><strong>BẢN NHÁP, KHÔNG GỬI CLIENT: chưa soi hết code hoặc chưa kiểm thật.</strong><ul>'
             + "".join(f"<li>{board.esc(m)}</li>" for m in miss) + "</ul></div>") if miss else ""
     sections = "".join(f'<section id="s-{kind}"><h2>{board.esc(name)}</h2>' + "".join(article_html(i, root) for i in rows) + "</section>"
                        for kind, name, rows in used)
@@ -324,7 +416,10 @@ def build(root, title):
             f"Mục có nhãn <span class=\"tag guess\">Suy đoán</span> là chỗ code không nói rõ ý đồ, cần bạn xem trước.</p>"
             f"<nav>{nav}</nav>{warn}{sections}</main><script>{JS}</script>"
             f"{MERMAID_CDN if MERMAID_PRE in sections else ''}</body></html>")
-    out = os.path.join(root, REPORT)
+    out = os.path.join(root, DRAFT if miss else REPORT)
+    stale = os.path.join(root, REPORT if miss else DRAFT)
+    if os.path.isfile(stale):
+        os.remove(stale)
     open(out, "w", encoding="utf-8").write(page)
     return out, miss
 
@@ -351,9 +446,9 @@ def import_result(root, path):
 def main():
     parser = argparse.ArgumentParser(description="Báo cáo logic sản phẩm cho client duyệt, dựng từ docs/logic/*.md.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name, text in (("todo", "in đủ file code chưa mục nào dẫn tới + mọi bảng (việc phải đọc)"),
+    for name, text in (("todo", "in đủ file code chưa mục nào dẫn tới, mọi bảng, mục chưa kiểm thật"),
                        ("check", "kiểm độ phủ: mọi file code, mọi bảng đều có mục dẫn tới; in THIEU / DU"),
-                       ("build", f"dựng {REPORT}"), ("import", f"ghi file kết quả của client vào {LOGIC_DIR}/review.md")):
+                       ("build", f"dựng {REPORT}; còn THIEU thì chỉ ra {DRAFT}"), ("import", f"ghi file kết quả của client vào {LOGIC_DIR}/review.md")):
         p = sub.add_parser(name, help=text)
         if name == "import":
             p.add_argument("result")
@@ -363,8 +458,8 @@ def main():
     args = parser.parse_args()
     root = kb.find_root(args.root) or os.path.abspath(args.root)
     if args.cmd == "todo":
-        files, names = todo(root)
-        print("\n".join([f"FILE {f}" for f in files] + [f"BANG {t}" for t in names]))
+        files, names, unverified = todo(root)
+        print("\n".join([f"FILE {f}" for f in files] + [f"BANG {t}" for t in names] + [f"KIEM {i}" for i in unverified]))
         return 0
     if not os.path.isdir(os.path.join(root, LOGIC_DIR)):
         print(f"chưa có {LOGIC_DIR}/", file=sys.stderr)
