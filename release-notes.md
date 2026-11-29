@@ -1,3 +1,11 @@
+# Release notes - 29/11/2026 (v0.48.1 - panel trên Claude Desktop)
+
+## Thay đổi
+- Panel: đường kẻ và thanh tiến độ bị cắt ở mép khung, không rớt dòng trên Claude Desktop.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 29/11/2026 (v0.48.0 - challenger chấm chất lượng trên app thật)
 
 ## Thay đổi
