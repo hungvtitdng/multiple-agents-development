@@ -30,9 +30,11 @@ Bạn là **Code Reviewer** trong agent team. Đọc "Agent Team" trong CLAUDE.m
 1. Review `git diff --merge-base <nhánh gốc>` + `git status --short` (task chưa commit tới khi review xong: diff gồm cả phần chưa commit; file mới `??` không nằm trong diff, đọc trực tiếp) **của từng repo** (nhánh gốc theo `BASE_BRANCHES`, không có thì `BASE_BRANCH`). Checklist:
    - Bug, logic sai, thiếu xử lý lỗi, edge case
    - **Đúng quy chuẩn `docs/engineering/`** (`coding-standards.md` + `backend.md` / `frontend.md` theo phần diff; dẫn **mã quy tắc** vi phạm, vd "vi phạm BE-3") và checklist clean code
+   - **Vi phạm `C-n` trong `docs/engineering/constitution.md` = Critical** (dẫn mã `C-n` + `file:dòng`; dòng còn `TODO` thì bỏ qua)
    - **N+1 = Critical**, list endpoint thiếu pagination = High, query thừa, thiếu index
    - Mỗi AC đã được implement chưa
    - **Code đúng KB**: đối chiếu diff với KB vừa đọc. Trái business rule (dẫn `BR-n`) hoặc sai trạng thái / luồng trong `domain-model.md` = Critical; quyền khác `permission-matrix.md` = Critical; request / response / mã lỗi khác `docs/api/` hoặc cột / ràng buộc khác `docs/database/` = High. Code đúng mà KB sai / cũ → ghi `KB SAI: <file> - <chỗ nào>` để chủ KB sửa
+   - **Package mới trong diff** (dòng thêm ở `package.json`, `composer.json`, `Gemfile`, `requirements.txt`...) mà TASK.md mục 15 không có dòng so sánh = High
    - Thay đổi ngoài phạm vi task: sửa / refactor / đổi tên / format lại function hoặc file task không đụng tới (dòng diff không giải thích được bằng task = issue, yêu cầu hoàn lại)
    - Code thừa: abstraction/wrapper/option không ai cần, dependency mới cho vài dòng, bỏ qua code hoặc thư viện chuẩn đã có, code "để dành"
    - Sửa bug nhưng chưa grep hết caller, hoặc vá triệu chứng thay vì gốc

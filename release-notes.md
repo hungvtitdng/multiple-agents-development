@@ -1,3 +1,35 @@
+# Release notes - 29/11/2026 (v0.48.0 - challenger chấm chất lượng trên app thật)
+
+## Thay đổi
+- **Chấm chất lượng ở S5**: task gọi challenger và có `E2E: PASS` thì challenger tự chạy lại `agent-db.sh e2e <task-id>`, xem ảnh ở mọi chiều rộng, chấm 4 phương diện (Hoàn thiện / Hoạt động / Giao diện / Mã nguồn), mỗi cái 1-5. Điểm < 4 thành bước sửa trong vòng converge; hết 2 vòng vẫn < 4 thì task `BLOCKED`, Lead không override.
+- TASK.md có dòng mới `- Điểm chất lượng:` (vd `4/5/4/4`, hoặc `N/A`); hook chặn sang S6 khi thiếu điểm, có điểm < 4, hoặc ghi `N/A` trong khi `E2E: PASS` + `Converge: CONVERGED`.
+- Challenger được đọc `docs/testing/evidence/` (ảnh chụp app); phần còn lại của `docs/` vẫn bị chặn.
+- **Lệnh mới `/agent-team:logic [--fable | --opus | --sonnet | --haiku] [<module>]`**: dựng `docs/logic-review.html` cho client duyệt Đúng / Sai / Góp ý. Kiểm độ phủ: `.claude/agent-team/logic.py check`. Nhập kết quả client: `/agent-team:logic import <file.json>`.
+
+## Cần làm tay
+- `/plugin marketplace update kevin-agent-team` rồi mở phiên mới.
+- Task đang dở: dòng `- Điểm chất lượng:` chỉ kiểm khi TASK.md có dòng đó.
+
+# Release notes - 28/11/2026 (v0.47.0 - converge, trace-check, constitution)
+
+## Thay đổi
+- **Vòng converge ở S5**: challenger ghi kiểu gap cho từng yêu cầu `not met` (`missing` / `partial` / `contradicts`) và từng phần diff thừa (`unrequested`); Lead biến mỗi gap thành 1 bước sửa, gọi lại challenger chấm lại toàn bộ, tối đa 2 vòng. TASK.md có dòng mới `- Converge:`; hook chặn sang S6 khi dòng này chưa là `CONVERGED` / `N/A`.
+- **`trace-check.py`** (script mới): kiểm chéo `AC-n` ở TASK.md mục 1 ↔ `docs/testing/cases/<task-id>.md` ↔ `docs/testing/test-report.md`. Hook chạy khi task VỪA / LỚN sang S4 và S5.
+- **Constitution**: `docs/engineering/constitution.md` giữ ≤ 10 nguyên tắc `C-n` không thương lượng, có phiên bản. Scout chép vào CONTEXT.md, Architect ghi `Constitution: OK` / `vi phạm C-n` cho từng phương án, code-reviewer coi vi phạm là Critical.
+- **Báo cáo đổi tên**: `board.py report <task-id>` ghi `docs/agent-tasks/<task-id>/task-<task-id>-report.html` (+ `.md`) thay cho `REPORT.html` / `REPORT.md`.
+- **Báo cáo tổng quát**: mỗi lần chạy `board.py report`, tạo lại `docs/agent-tasks/all-tasks-report.html` (bảng mọi task + link báo cáo riêng + bảng mọi package đã thêm).
+- **Báo cáo dự án 1 file**: mỗi lần chạy `board.py report`, tạo lại `docs/report/REPORT.md`: % module / yêu cầu / task xong, mọi giả định team tự quyết, bảng module, logic (yêu cầu, luồng, quy tắc nghiệp vụ), chi tiết từng task. Lead ghi `Trạng thái: DONE` ở bảng đầu TASK.md khi đóng task.
+- **Package mới phải có so sánh**: Architect so sánh ít nhất 2 lựa chọn + phương án không thêm gói, ghi vào TASK.md mục 15 (hiện trong báo cáo). Dev không tự cài gói chưa duyệt (báo GAP). TASK.md có dòng mới `- Package mới:`; hook chặn sang S5 khi chưa là `KHÔNG`, hoặc `YES` mà mục 15 trống.
+- **Test phải pass hết mới sang S5**: hook chặn khi `docs/testing/test-report.md` còn dòng `FAIL` / `BLOCKED` / `NOT RUN` của task (`NOT RUN` chỉ được khi `Chế độ test: MVP`). Test fail, kể cả test có sẵn ngoài phạm vi diff, thì quay về S3 sửa rồi test lại; test-executor sửa chính dòng cũ thành PASS.
+
+## Cần làm tay
+- `/plugin marketplace update kevin-agent-team` rồi mở phiên mới (script tự chép vào `.claude/agent-team/`).
+- Project đã init: chép `templates/kb/engineering/constitution.md` của plugin vào `docs/engineering/constitution.md`, điền `C-n`.
+- Báo cáo cũ `REPORT.html` không tự đổi tên: chạy lại `python3 .claude/agent-team/board.py report <task-id>` rồi xoá file cũ.
+- Tự kiểm 1 task: `python3 .claude/agent-team/trace-check.py <task-id> [--stage S5]`.
+- Tạo báo cáo dự án cho project đang chạy: `python3 .claude/agent-team/board.py report <task-id bất kỳ>` rồi mở `docs/report/REPORT.md`. Task cũ đã xong: sửa `Trạng thái` ở bảng đầu TASK.md thành `DONE` để tính đúng %.
+- Task VỪA / LỚN đang dở: mỗi AC phải có test case và dòng kết quả thì mới sang được S4 / S5. Dòng `- Converge:` chỉ kiểm khi TASK.md có dòng đó.
+
 # Release notes - 27/11/2026 (v0.46.0 - lệnh fix, hook chặn migration / .env / shell nền)
 
 ## Thay đổi

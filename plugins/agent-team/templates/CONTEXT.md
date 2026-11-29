@@ -15,6 +15,9 @@
 ## Quy chuẩn code liên quan (trích từ docs/engineering)
 -
 
+## Nguyên tắc không thương lượng liên quan (C-n, nguyên văn từ docs/engineering/constitution.md)
+-
+
 ## KB nghi lỗi thời
 - (module | file KB | verified-at vs commit hiện tại)
 

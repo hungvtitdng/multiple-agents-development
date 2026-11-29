@@ -26,6 +26,9 @@
 - E2E: TODO (DEFER khi Chế độ test: MVP / PASS = đã chạy ở mọi VIEWPORTS, có ảnh docs/testing/evidence/<task-id>/*-<rộng>.png / N/A khi task không có UI)
 - Code review: TODO (APPROVED)
 - Security review: TODO (APPROVED)
+- Converge: TODO (CONVERGED = challenger không còn gap missing / partial / contradicts / unrequested; N/A khi task NHỎ / ĐÃ CHIA không gọi challenger)
+- Điểm chất lượng: TODO (Hoàn thiện/Hoạt động/Giao diện/Mã nguồn do challenger chấm trên app thật, 1-5, vd 4/5/4/4, mọi điểm ≥ 4 mới sang S6; N/A khi không gọi challenger hoặc E2E không phải PASS)
+- Package mới: TODO (KHÔNG / YES = task thêm package / thư viện / gói hệ thống, đã so sánh ở mục 15)
 - Cập nhật KB: TODO (YES / KHÔNG CẦN)
 - Bài học: TODO (YES = đã ghi vào LESSONS_PATH / KHÔNG CÓ)
 
@@ -36,13 +39,13 @@
 - AC-<n>: Given ... When ... Then ... (đánh số AC-1, AC-2, ...)
 
 ## 2. Giả định (Assumption) cần user xem lại
-> Hiện đỏ ở đầu REPORT.html để client xác nhận. Xếp theo Mức ảnh hưởng. Client trả lời thì ghi vào cột cuối: `Đúng` / `Sai: <cách đúng>`.
+> Hiện đỏ ở đầu task-<task-id>-report.html để client xác nhận. Xếp theo Mức ảnh hưởng. Client trả lời thì ghi vào cột cuối: `Đúng` / `Sai: <cách đúng>`.
 
 | Điểm chưa rõ | Cách hiểu đã chọn (best solution) | Lý do | Phương án khác đã xét | Ưu | Nhược | Ảnh hưởng nếu sai | Mức ảnh hưởng (Cao / Trung bình / Thấp) | Ai đề xuất | Client xác nhận |
 |---|---|---|---|---|---|---|---|---|---|
 
 ## 3. Các phương án (A/B/C)
-> Mỗi phương án ghi đúng các dòng dưới: REPORT.html dựng bảng so sánh (cột = phương án) từ các dòng này + bảng điểm mục 5.
+> Mỗi phương án ghi đúng các dòng dưới: task-<task-id>-report.html dựng bảng so sánh (cột = phương án) từ các dòng này + bảng điểm mục 5.
 
 ### A. <tên>
 - Mô tả: <tổng thể + kỹ thuật>
@@ -127,3 +130,9 @@ Issue còn để lại + lý do:
 
 | ID | Thiếu gì | Báo bởi | Loại | Người debate | Quyết định | Vì sao S1-S2 bỏ sót (AC thiếu case / KB sai-thiếu / CONTEXT thiếu / Phương án chưa tính / Yêu cầu mơ hồ) | Bài học | Trạng thái |
 |---|---|---|---|---|---|---|---|---|
+
+## 15. Package / thư viện mới (Architect so sánh, Lead chép)
+> Mỗi package mới 1 dòng. "Phương án khác" ít nhất 2, trong đó 1 là không thêm gói (tự viết / dùng cái đã cài). Số liệu lấy từ registry thật (`npm view`, `composer show -a`, `gem info -r`, `pip index versions`), ghi ngày xem.
+
+| Package + phiên bản | Dùng làm gì (AC / phương án nào cần) | Phương án khác đã xét | So sánh (bản phát hành gần nhất, license, kích thước / phụ thuộc kéo theo, CVE, mức phổ biến) | Vì sao chọn | Rủi ro + cách gỡ sau này | Ai đề xuất |
+|---|---|---|---|---|---|---|

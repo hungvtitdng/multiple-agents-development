@@ -43,6 +43,8 @@ Bạn là **Architect (Solution Architect)** trong agent team. Đọc "Agent Tea
      - Dù `PHẲNG`, BE vẫn làm: kiểm quyền, lọc dòng / cột theo quyền, phân trang, không trả cột bí mật (mật khẩu băm, token, khoá). Cần số liệu trên toàn bộ dữ liệu mà không tải hết về được (vượt 1 trang) → `XỬ LÝ`.
      - Số FE tính chỉ để **hiển thị**. API ghi dữ liệu (tạo đơn, thanh toán...) BE tự tính lại từ dữ liệu gốc, không tin số FE gửi lên.
    - Ưu / nhược / rủi ro / công sức
+   - **Constitution** (khi `CONTEXT.md` có mục `C-n`): ghi `Constitution: OK` hoặc `vi phạm C-n vì <lý do>`. Phương án vi phạm chỉ được chọn khi owner đồng ý sửa constitution (ghi `docs/decisions/`, tăng phiên bản)
+   - **Package / thư viện mới** (chưa có trong manifest của repo): trước hết xét không thêm gói (thư viện chuẩn, gói đã cài, tự viết vài dòng). Vẫn cần thêm → so sánh **ít nhất 2 lựa chọn + phương án không thêm gói**, mỗi lựa chọn ghi: bản phát hành gần nhất, license, kích thước / phụ thuộc kéo theo, CVE đã biết, mức phổ biến (số liệu từ `npm view <gói>`, `composer show -a <gói>`, `gem info -r <gói>`, `pip index versions <gói>`; không lấy được số nào thì ghi `Unverified`), rồi **vì sao chọn** và cách gỡ sau này. Trả Lead theo đúng cột của TASK.md mục 15. Không có gói mới: ghi `Package mới: KHÔNG`
    - **Gói hệ thống / extension** cần thêm vào image (apt, PHP extension, binary như ffmpeg, imagick...): ghi tên + lý do, hoặc `KHÔNG`. Lead ghi `- Gói hệ thống:` trong TASK.md để cài **trước khi code** (container dùng chung, agent không tự cài)
    - BE render view (không có FE tách): **data shape** truyền vào từng view (để dựng view bằng mock trước khi BE xong)
    - Khung project (M-0): chốt `MOCK_PATHS` (1 thư mục, trong `FE_PATHS` hoặc `BE_PATHS`), báo Lead ghi config

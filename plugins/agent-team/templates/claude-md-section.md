@@ -7,7 +7,8 @@ Project dùng plugin `agent-team`. Chạy task: `/agent-team:task <task>`. Modul
 - Nhiều repo con (`REPOS`): `.claude/`, `docs/` nằm ở repo chính; mỗi repo có branch `task/<task-id>` riêng, commit/push bằng `git -C <repo> ...`
 - Tài liệu mỗi task: `docs/agent-tasks/<task-id>/` gồm `TASK.md`, `CONTEXT.md` (Scout), `board/` (Lead ghi)
 - Migration/test DB: chỉ qua `.claude/agent-team/agent-db.sh` (DB riêng của task, không đụng DB hiện tại). File migration **chỉ sinh** bằng `agent-db.sh generate` (generator trong container), không tự tạo/đổi tên (guard chặn).
-- Báo cáo mỗi task: `docs/agent-tasks/<task-id>/REPORT.html` (gửi client) + `REPORT.md` (`board.py report`).
+- Báo cáo mỗi task: `docs/agent-tasks/<task-id>/task-<task-id>-report.html` (gửi client) + `task-<task-id>-report.md` (`board.py report`).
+- Báo cáo dự án: `docs/report/REPORT.md` (1 file, `board.py report` tự tạo lại): % module / yêu cầu / task xong, mọi giả định team tự quyết, logic (yêu cầu, luồng, quy tắc), chi tiết từng task.
 - Giao diện phải dùng được ở mọi chiều rộng trong `VIEWPORTS` (config). Task có UI: E2E Playwright bằng `agent-db.sh e2e <task-id>`, ảnh bằng chứng mỗi chiều rộng ở `docs/testing/evidence/<task-id>/` (hook kiểm trước S5).
 - Thiết kế mỗi task: `docs/agent-tasks/<task-id>/design/`: `workflow.md`, `state.md` (BA), `sequence.md` (Architect), `mockup-<màn>.html` (ui-designer, **mockup design full theo design system, đủ chức năng + trạng thái**). FE code đủ chức năng của wireframe nhưng dùng màu, font, component của dự án.
 

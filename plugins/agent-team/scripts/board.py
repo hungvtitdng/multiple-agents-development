@@ -2,7 +2,7 @@
 """agent-team board: phòng debate dạng chat, lưu SQLite (.agent-team/board.db).
 
 Lead:  team <task> --roles a,b | open <task> <S#> <R#> [--roles a,b] [--goal ".."] | close | summary | export
-       report <task>   → docs/agent-tasks/<task>/REPORT.md (bảng debate + quyết định, để user đọc)
+       report <task>   → docs/agent-tasks/<task>/task-<task-id>-report.md (bảng debate + quyết định, để user đọc)
        why-close <task> <n> --as ruling|assumption --note ".."
        plan <task> [--set "bước 1 @role ∥ bước 2 @role | bước 3 @role"] | step <task> <n> start|done|skip|todo
        (| = bước sau, ∥ = chạy song song. Lead gọi agent → hook tự ▶; agent done → tự ✅)
@@ -497,7 +497,49 @@ def cmd_export(db, a):
 # ---------- báo cáo 1 task: debate + quyết định, để user đọc ----------
 
 COND_KEYS = ["Loại", "Phương án chốt", "Workflow", "UI mockup", "Security duyệt solution", "Kết quả test", "Lint/format", "Gap còn mở",
-             "Code review", "Security review", "Cập nhật KB", "Bài học"]
+             "Code review", "Security review", "Converge", "Điểm chất lượng", "Package mới", "Cập nhật KB", "Bài học"]
+PACKAGE_TITLE = "Package mới: so sánh và lý do chọn"
+OVERVIEW_KEYS = ["Loại", "Phương án chốt", "Kết quả test", "Code review", "Security review", "Converge", "Package mới", "Bài học"]
+OVERVIEW_CSS = ("body{margin:0;background:#f6f7f9;color:#1d2330;font:15px/1.55 -apple-system,'Segoe UI',Roboto,sans-serif}"
+                "main{max-width:1200px;margin:0 auto;padding:24px 16px 48px}table{border-collapse:collapse;width:100%;background:#fff}"
+                "th,td{border:1px solid #e4e7ec;padding:8px 10px;text-align:left;vertical-align:top}th{background:#eef4ff}"
+                "h2{margin-top:28px}.muted{color:#667085}")
+
+
+def report_name(task):
+    return f"task-{task}-report"
+
+
+def html_table(head, rows):
+    return ("<table><tr>" + "".join(f"<th>{esc(h)}</th>" for h in head) + "</tr>"
+            + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows) + "</table>")
+
+
+def write_overview(root):
+    base = os.path.join(root, "docs", "agent-tasks")
+    paths = [os.path.join(base, d, "TASK.md") for d in os.listdir(base)]
+    paths = sorted((p for p in paths if os.path.isfile(p)), key=os.path.getmtime, reverse=True)
+    tasks, packages = [], []
+    for p in paths:
+        task = os.path.basename(os.path.dirname(p))
+        text = open(p, encoding="utf-8", errors="ignore").read()
+        link = f"{task}/{report_name(task)}.html"
+        name = f'<a href="{esc(link)}">{esc(task)}</a>' if os.path.isfile(os.path.join(base, link)) else esc(task)
+        tasks.append([name] + [esc(cond_value(text, k)) for k in OVERVIEW_KEYS])
+        for row in md_table(task_sections(text).get("15", ("", ""))[1]):
+            if any(v.strip() for v in row.values()):
+                packages.append([esc(task)] + [md_inline(v) for v in row.values()])
+                package_head = ["Task"] + list(row.keys())
+    body = (f"<h1>Báo cáo tổng quát: {len(tasks)} task</h1>"
+            f'<p class="muted">Tạo bằng <code>board.py report</code> lúc {time.strftime("%Y-%m-%d %H:%M")}. Bấm tên task để mở báo cáo riêng.</p>'
+            + html_table(["Task"] + OVERVIEW_KEYS, tasks))
+    if packages:
+        body += f"<h2>{esc(PACKAGE_TITLE)}</h2>" + html_table(package_head, packages)
+    out = os.path.join(base, "all-tasks-report.html")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(f'<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                f"<title>Báo cáo tổng quát</title><style>{OVERVIEW_CSS}</style><main>{body}</main></html>")
+    return out
 
 
 def task_sections(text):
@@ -581,6 +623,150 @@ def assumption_block(items):
     return L + [""]
 
 
+REPORT_KEYS = ["Loại", "Kết quả test", "Code review", "Security review", "Gap còn mở", "Converge", "Điểm chất lượng"]
+REPORT_SECTIONS = [("0", "Yêu cầu gốc"), ("1", "Tiêu chí nghiệm thu (AC)"), ("6", "Phương án chốt"), ("8", "Phán quyết của Lead"),
+                   ("9", "Thay đổi code và migration"), ("10", "Kết quả test"), ("11", "Kết quả review"),
+                   ("14", "Gap phát hiện khi làm"), ("15", PACKAGE_TITLE), ("13", "Khi merge cần làm")]
+
+
+def read_text(*parts):
+    path = os.path.join(*parts)
+    return open(path, encoding="utf-8", errors="ignore").read() if os.path.isfile(path) else ""
+
+
+def head_value(text, name):
+    m = re.search(rf"(?m)^\|\s*{re.escape(name)}\s*\|\s*(.*?)\s*\|\s*$", text)
+    return m.group(1) if m else "-"
+
+
+def is_done(value):
+    return re.sub(r"[`*_\s]", "", value).upper().startswith("DONE")
+
+
+def md_section(text, title):
+    m = re.search(rf"(?ms)^##\s+{re.escape(title)}.*?\n(.*?)(?=^##\s|\Z)", text)
+    return m.group(1) if m else ""
+
+
+def filled(body):
+    lines = [l for l in body.splitlines() if l.strip() and not l.startswith(">")]
+    if lines and all(l.strip().startswith("|") for l in lines):
+        return bool(md_table(body))
+    return bool(lines)
+
+
+def embed(text, shift):
+    out, fence, started = [], False, False
+    for line in text.splitlines():
+        if not started and (not line.strip() or line.startswith(("# ", ">"))):
+            continue
+        started = True
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        out.append("#" * shift + line if not fence and line.startswith("#") else line)
+    return out + [""]
+
+
+def r_ids(cell_text):
+    ids = set()
+    for a, b in re.findall(r"R-(\d+)(?:\s*(?:\.\.|→|–|đến)\s*R-(\d+))?", cell_text):
+        ids.update(f"R-{n}" for n in range(int(a), int(b or a) + 1))
+    return ids
+
+
+def ratio(done, total):
+    return f"{done} | {total} | {round(100 * done / total)}%" if total else "0 | 0 | -"
+
+
+def write_project_report(db, root):
+    """docs/report/REPORT.md: 1 file cho user đọc mức độ hoàn thiện + logic của app (app, module, task)."""
+    product = os.path.join(root, "docs", "product")
+    base = os.path.join(root, "docs", "agent-tasks")
+    app = read_text(product, "APP.md")
+    modules = [m for m in md_table(md_section(app, "Module")) if m.get("Module")]
+    done_modules = [m for m in modules if is_done(m.get("Trạng thái", ""))]
+    reqs = set(re.findall(r"(?m)^\|\s*(R-\d+)\s*\|", read_text(product, "requirements.md")))
+    done_reqs = reqs & set().union(*[r_ids(m.get("Gồm R", "")) for m in done_modules]) if done_modules else set()
+    extra = sorted(d for d in glob.glob(os.path.join(product, "modules", "*")) if os.path.isfile(os.path.join(d, "MODULE.md")))
+
+    tasks, assumptions = [], []
+    for d in sorted(glob.glob(os.path.join(base, "*"))):
+        text = read_text(d, "TASK.md")
+        if not text:
+            continue
+        task = os.path.basename(d)
+        sec = task_sections(text)
+        tasks.append((task, text, sec))
+        assumptions += [(task, i) for i in collect_assumptions(db, task, sec)]
+    done_tasks = [t for t in tasks if is_done(head_value(t[1], "Trạng thái"))]
+    unconfirmed = [a for a in assumptions if not a[1]["client"] or a[1]["client"] == "-"]
+
+    L = ["# Báo cáo dự án", "",
+         f"> Tạo bằng `board.py report` lúc {time.strftime('%Y-%m-%d %H:%M')}. Nguồn: `docs/product/`, `docs/agent-tasks/*/TASK.md`, board SQLite. "
+         "Không sửa tay, chạy lại lệnh để cập nhật.", "",
+         "## 1. Mức độ hoàn thiện", "", "| Phần | Xong | Tổng | % |", "|---|---|---|---|"]
+    if modules:
+        L.append(f"| Module | {ratio(len(done_modules), len(modules))} |")
+    if reqs:
+        L.append(f"| Yêu cầu (R) | {ratio(len(done_reqs), len(reqs))} |")
+    L += [f"| Task | {ratio(len(done_tasks), len(tasks))} |",
+          f"| Giả định đã được client xác nhận | {ratio(len(assumptions) - len(unconfirmed), len(assumptions))} |", ""]
+    if reqs - done_reqs:
+        L += ["Yêu cầu chưa xong: " + ", ".join(sorted(reqs - done_reqs, key=lambda r: int(r[2:]))), ""]
+    L += ["| Task | Trạng thái | Giai đoạn | Module | " + " | ".join(REPORT_KEYS) + " |", "|---|---|---|---|" + "---|" * len(REPORT_KEYS)]
+    for task, text, _ in tasks:
+        L.append(f"| {task} | {cell(head_value(text, 'Trạng thái'), 40)} | {cell(head_value(text, 'Giai đoạn'), 20)} | "
+                 f"{cell(cond_value(text, 'Module'), 40)} | " + " | ".join(cell(cond_value(text, k), 40) for k in REPORT_KEYS) + " |")
+    L += [""]
+
+    L += ["## 2. Team đã tự quyết (giả định)", ""]
+    if assumptions:
+        L += ["| Task | Điểm chưa rõ | Team đã chọn | Lý do | Phương án khác | Nếu sai thì | Mức | Client xác nhận |", "|---|---|---|---|---|---|---|---|"]
+        for task, i in assumptions:
+            L.append(f"| {task} | {cell(i['point'], 200)} | {cell(i['choice'], 160)} | {cell(i['why'], 200)} | {cell(i['alt'], 160)} | "
+                     f"{cell(i['impact'], 200)} | {cell(i['level'], 40)} | {cell(i['client'], 80)} |")
+    else:
+        L += ["Không có giả định nào."]
+    L += [""]
+
+    if app or extra:
+        L += ["## 3. App và module", ""]
+        if app:
+            L += ["### App (`docs/product/APP.md`)", ""] + embed(app, 2)
+        for d in extra:
+            rel = os.path.relpath(d, root)
+            L += [f"### Module mới: {os.path.basename(d)} (`{rel}/MODULE.md`)", ""] + embed(read_text(d, "MODULE.md"), 2)
+
+    logic = [("Yêu cầu", os.path.join(product, "requirements.md")), ("Luồng nghiệp vụ", os.path.join(product, "flows.md")),
+             ("Quy tắc nghiệp vụ", os.path.join(root, "docs", "business-rules.md"))]
+    for d in extra:
+        logic += [(f"Yêu cầu của module {os.path.basename(d)}", os.path.join(d, "requirements.md")),
+                  (f"Luồng của module {os.path.basename(d)}", os.path.join(d, "flows.md"))]
+    logic = [(title, read_text(path), os.path.relpath(path, root)) for title, path in logic]
+    L += ["## 4. Logic của app", ""]
+    for title, text, rel in logic:
+        if text:
+            L += [f"### {title} (`{rel}`)", ""] + embed(text, 2)
+    if not any(text for _, text, _ in logic):
+        L += ["Chưa có tài liệu logic (`docs/product/requirements.md`, `flows.md`, `docs/business-rules.md`): xem phương án chốt từng task ở mục 5.", ""]
+
+    L += ["## 5. Từng task", ""]
+    for task, text, sec in tasks:
+        title = (re.search(r"(?m)^#\s+(.+)$", text) or [None, task])[1]
+        L += [f"### {title}", "",
+              f"- Trạng thái: {head_value(text, 'Trạng thái')} · Giai đoạn: {head_value(text, 'Giai đoạn')} · Branch: {head_value(text, 'Branch')}",
+              f"- Báo cáo debate: `docs/agent-tasks/{task}/{report_name(task)}.md`", ""]
+        for num, name in REPORT_SECTIONS:
+            body = sec.get(num, ("", ""))[1]
+            if filled(body):
+                L += [f"**{name}**", "", body, ""]
+    out = os.path.join(root, "docs", "report", "REPORT.md")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("\n".join(L).rstrip() + "\n")
+    return out
+
+
 def md_inline(s):
     import html
     s = html.escape(s, quote=False)
@@ -657,7 +843,7 @@ def mermaid_svg(code, root):
 
 
 def inline_shared(html_text, ddir):
-    """Mockup link _wf.css / _wf.js dùng chung: chèn thẳng nội dung để nhúng được vào REPORT.html (iframe srcdoc không tải file ngoài)."""
+    """Mockup link _wf.css / _wf.js dùng chung: chèn thẳng nội dung để nhúng được vào task-<task-id>-report.html (iframe srcdoc không tải file ngoài)."""
     def body(name):
         p = os.path.join(ddir, name)
         return open(p, encoding="utf-8").read() if os.path.isfile(p) else ""
@@ -848,6 +1034,7 @@ def render_dashboard(task, ttext, sec, team, msgs, whys, logs, rounds, summaries
         t = '<div class="tw"><table><tr>' + "".join(f"<th>{md_inline(h)}</th>" for h in head) + "</tr>" + "".join(
             "<tr>" + "".join(f"<td>{md_inline(r.get(h, ''))}</td>" for h in head) + "</tr>" for r in rows) + "</table></div>"
         H.append(f'<section><details{" " if collapsed else " open"}><summary><h2>{esc(title)}</h2></summary>{t}</details></section>')
+    table(PACKAGE_TITLE, "15")
     table("Ý kiến từng role", "7")
     table("Phán quyết của Lead", "8")
     table("Gap phát hiện khi làm", "14")
@@ -989,11 +1176,11 @@ def cmd_report(db, a):
 
     for num, title in [("3", "Phương án"), ("5", "Bảng điểm"), ("6", "Phương án chốt"), ("7", "Ý kiến từng role"),
                        ("8", "Phán quyết của Lead"), ("14", "Gap phát hiện khi làm"),
-                       ("10", "Kết quả test"), ("11", "Kết quả review")]:
+                       ("15", PACKAGE_TITLE), ("10", "Kết quả test"), ("11", "Kết quả review")]:
         body = sec.get(num, ("", ""))[1]
         if body:
             L += [f"## {title} (TASK.md mục {num})", "", body, ""]
-    out = a.out or os.path.join(tdir, "REPORT.md")
+    out = a.out or os.path.join(tdir, report_name(a.task) + ".md")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     md = "\n".join(L).rstrip() + "\n"
     with open(out, "w", encoding="utf-8") as f:
@@ -1007,6 +1194,9 @@ def cmd_report(db, a):
         f.write(render_dashboard(a.task, ttext, sec, team, msgs, whys, logs, rounds, summaries,
                                  collect_assumptions(db, a.task, sec), design, root))
     print(f"Đã tạo báo cáo {out} và {hout}")
+    if os.path.isdir(os.path.join(root, "docs", "agent-tasks")):
+        print(f"Báo cáo tổng quát: {write_overview(root)}")
+        print(f"Báo cáo dự án: {write_project_report(db, root)}")
 
 
 # ---------- trạng thái agent (nhịp tim): hook ghi, Lead `wait`, status line đọc ----------

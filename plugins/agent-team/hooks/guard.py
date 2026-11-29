@@ -46,6 +46,7 @@ KB_OWNERS = [
 ]
 PRODUCT_APP = "docs/product/APP.md"
 GAP_CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "gap-check.py")
+TRACE_CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "trace-check.py")
 COMMIT_MSG_RE = re.compile(r"^\[[a-z][a-z-]*\] [\w.-]+: \S.*$")
 TRAILER_RE = re.compile(r"(?i)signed-off-by|co-authored-by|reviewed-by|generated-by|generated with")
 STAGE_WRITE_RE = re.compile(r">+\s*['\"]?\S*\.agent-team/stage")
@@ -731,6 +732,28 @@ def task_field(text, name):
     return "" if v.upper().startswith("TODO") or v.startswith("<") else v
 
 
+def tests_not_passed(root, task, allow_not_run):
+    path = os.path.join(root, "docs", "testing", "test-report.md")
+    if not os.path.isfile(path):
+        return []
+    blocking = {"FAIL", "BLOCKED"} | (set() if allow_not_run else {"NOT RUN"})
+    bad = []
+    for line in open(path, encoding="utf-8", errors="ignore"):
+        cells = [re.sub(r"[`*]", "", c).strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 4 and cells[0] == task and blocking & {c.upper() for c in cells[1:]}:
+            bad.append(cells[2][:60])
+    if not bad:
+        return []
+    return [f"docs/testing/test-report.md còn {len(bad)} dòng chưa PASS của task ({'; '.join(bad[:3])}): giao dev sửa (về S3), "
+            "test lại rồi sửa chính dòng đó thành PASS. Fail ngoài phạm vi diff cũng phải sửa code hoặc sửa test"]
+
+
+def package_rows(text):
+    section = re.search(r"(?ms)^## 15\..*?(?=^## |\Z)", text)
+    rows = [ln for ln in (section.group(0) if section else "").splitlines() if ln.strip().startswith("|")]
+    return [ln for ln in rows[2:] if ln.strip("| \t")]
+
+
 def gate_missing(stage, text):
     """Điều kiện còn thiếu trong TASK.md để sang `stage`."""
     f = lambda n: task_field(text, n)
@@ -772,6 +795,11 @@ def gate_missing(stage, text):
             miss.append("E2E: PASS hoặc N/A (Chế độ test: MVP → được DEFER)")
         elif first("E2E") == "N/A" and first("UI mockup") == "YES":
             miss.append("E2E: task có UI (UI mockup: YES) thì phải PASS, không được N/A")
+        if re.search(r"(?im)^[\s>*-]*Package mới\s*:", text):
+            if first("Package mới") not in ("YES", "KHÔNG"):
+                miss.append("Package mới: KHÔNG hoặc YES")
+            elif first("Package mới") == "YES" and not package_rows(text):
+                miss.append("Package mới: YES nhưng mục 15 chưa có dòng so sánh (package, phương án khác đã xét, vì sao chọn)")
     elif stage == "S6":
         ok = ("APPROVED", "N/A") if "(M-SKEL" in f("Loại").upper() else ("APPROVED",)
         if first("Code review") not in ok:
@@ -782,6 +810,15 @@ def gate_missing(stage, text):
             miss.append("Cập nhật KB: YES hoặc KHÔNG CẦN")
         if first("Bài học") not in ("YES", "KHÔNG"):
             miss.append("Bài học: YES hoặc KHÔNG CÓ")
+        if re.search(r"(?im)^[\s>*-]*Converge\s*:", text) and first("Converge") not in ("CONVERGED", "N/A"):
+            miss.append("Converge: CONVERGED (challenger không còn gap) hoặc N/A")
+        if re.search(r"(?im)^[\s>*-]*Điểm chất lượng\s*:", text):
+            score = first("Điểm chất lượng")
+            if score == "N/A":
+                if first("E2E") == "PASS" and first("Converge") == "CONVERGED":
+                    miss.append("Điểm chất lượng: task có E2E PASS và đã gọi challenger thì phải có điểm, không được N/A")
+            elif not re.fullmatch(r"[4-5](/[4-5]){3}", score):
+                miss.append("Điểm chất lượng: 4 điểm Hoàn thiện/Hoạt động/Giao diện/Mã nguồn của challenger, mọi điểm ≥ 4 (vd 4/5/4/4), hoặc N/A")
     return miss
 
 
@@ -857,6 +894,17 @@ def run_gap_check(root, doc_dir=None):
         return []
     bad = [ln.split(None, 1)[1] for ln in r.stdout.splitlines() if ln.startswith("THIEU")]
     return [f"gap-check ({len(bad)} mục, xem đủ: .claude/agent-team/gap-check.py): {'; '.join(bad[:3]) or (r.stderr.strip() or 'lỗi')}"]
+
+
+def run_trace_check(root, task, stage):
+    if not os.path.isfile(TRACE_CHECK):
+        return []
+    try:
+        r = subprocess.run([sys.executable, TRACE_CHECK, "--stage", stage, task, root], capture_output=True, text=True, timeout=30)
+    except Exception as e:
+        return [f"trace-check lỗi: {e}"]
+    bad = [ln.split(None, 1)[1] for ln in r.stdout.splitlines() if ln.startswith("THIEU")]
+    return [f"trace-check: {'; '.join(bad)}"] if bad else []
 
 
 def product_gate(root, stage, is_app):
@@ -1095,8 +1143,14 @@ def check_stage_change(new_stage, cwd):
             miss.append("UI mockup: YES nhưng chưa có design/mockup-<màn>.html")
         miss += product_gate(root, "S3", (task_field(text, "Loại").split() or [""])[0].upper() == "APP")
         miss += module_gate(root, "S3", text)
+    if new_stage in ("S4", "S5"):
+        text = open(latest, encoding="utf-8", errors="ignore").read()
+        if (task_field(text, "Loại").split() or [""])[0].upper() in ("VỪA", "LỚN"):
+            miss += run_trace_check(root, os.path.basename(os.path.dirname(latest)), new_stage)
     if new_stage == "S5":
         text = open(latest, encoding="utf-8", errors="ignore").read()
+        miss += tests_not_passed(root, os.path.basename(os.path.dirname(latest)),
+                                 (task_field(text, "Chế độ test").split() or [""])[0].upper() == "MVP")
         if (task_field(text, "E2E").split() or [""])[0].upper() == "PASS":
             miss += e2e_evidence_missing(root, os.path.basename(os.path.dirname(latest)))
     if new_stage == "S6":
@@ -1509,7 +1563,8 @@ def main():
 
     # challenger không biết ticket: không đọc docs/ (TASK, board, CONTEXT, KB)
     if role == "challenger":
-        if (tool in ("Read", "Grep", "Glob") and (docs_rel(path, cwd) is not None or "agent-tasks" in (ti.get("glob") or "") + (ti.get("pattern") or "")
+        rel = docs_rel(path, cwd)
+        if (tool in ("Read", "Grep", "Glob") and ((rel and not rel.startswith("docs/testing/evidence/")) or "agent-tasks" in (ti.get("glob") or "") + (ti.get("pattern") or "")
                                                    )) or (tool == "Bash" and "agent-tasks" in ti.get("command", "")):
             block("challenger không được đọc docs/ (TASK, board, CONTEXT). Chỉ dùng yêu cầu gốc Lead đưa và diff/code")
 

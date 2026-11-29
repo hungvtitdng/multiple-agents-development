@@ -5,7 +5,7 @@ import type { Board, Lead, LogLine, Main, Row, Turn, View } from '../types'
 
 const PANE = 'team-panel'
 const TITLE = 'Agent team'
-const OPEN = { id: PANE, title: TITLE, backgroundColor: 'transparent' } as const
+const OPEN = { id: PANE, title: TITLE, backgroundColor: 'transparent', columns: 1000 } as const
 const LIVE = new Set(['pending', 'running', 'waiting', 'idle'])
 const BAD = new Set(['failed', 'killed'])
 const MARK: Record<string, string> = { doing: '▶', done: '✓', skip: '–', todo: '○' }
@@ -13,6 +13,8 @@ const SESSION: Record<string, string> = { run: '▶', ask: '⏸', done: '✓', n
 const SESSION_NOTE: Record<string, string> = { ask: 'needs your answer', done: 'done', none: 'session stopped' }
 const LIMIT_NAME: Record<string, string> = { five_hour: '5h', seven_day: '7d', spend_limit: 'spend' }
 const NAME_WIDTH = 16
+const FIELD_WIDTH = 7
+const CD_PREFIX = /^cd\s+\S+\s*(;|&&)\s*/
 const TITLE_WIDTH = 18
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const EFFORT: Record<string, number> = { low: 1, medium: 2, high: 3, xhigh: 4, max: 4 }
@@ -291,8 +293,8 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
-    const detail = e.tool === 'Bash' ? `: ${e.command}` : ''
-    const text = `${e.tool}${detail}`.replace(/\s+/g, ' ').slice(0, 80)
+    const command = e.tool === 'Bash' ? e.command.replace(/\s+/g, ' ').replace(CD_PREFIX, '') : ''
+    const text = (e.agentId ? `${e.tool}${command ? `: ${command}` : ''}` : command || e.tool).slice(0, 120)
     if (e.agentId) {
       tools[e.agentId] = { text, at: Date.now() }
     } else {
@@ -379,6 +381,13 @@ export const register: Register = on => {
 
     const sep = <Text dimColor>{'─'.repeat(cols)}</Text>
 
+    const field = (label: string, ...value: (JSX.Element | false)[]) => (
+      <Box flexDirection="row">
+        <Text dimColor>{label.padEnd(FIELD_WIDTH)}</Text>
+        {value}
+      </Box>
+    )
+
     const legend = (items: { color: string; mark: string; text: string; isDim?: boolean }[]) => (
       <Box flexDirection="row">
         {items.map(i => (
@@ -452,53 +461,43 @@ export const register: Register = on => {
           )}
         </Box>
 
-        {block('claude', 'MAIN', v.lead.since ? `working ${clock(v.now - v.lead.since)}` : 'idle', 'ctx', `${v.main.percent}%`, null, [
-          <Text dimColor>{model}</Text>,
-          <Box flexDirection="row">
-            <Text dimColor>effort </Text>
-            <Text color="claude">{'▮'.repeat(effort) + '▯'.repeat(4 - effort)}</Text>
-            <Text bold color="claude">
-              {' '}
-              {v.lead.effort || 'auto'}
-            </Text>
-            <Text dimColor>
-              {'   '}
-              {v.lead.requests} req
-            </Text>
-          </Box>,
-          <Box flexDirection="row">
-            <Text dimColor>ctx </Text>
-            <Text color="claude">{meter(v.main.percent, 10)}</Text>
-            <Text bold> {v.main.percent}%</Text>
-            <Text dimColor>
-              {' '}
-              {short(v.main.tokens)}/{short(v.main.window)}
-            </Text>
-          </Box>,
-          <Box flexDirection="row">
-            <Text bold>${v.main.usd.toFixed(2)}</Text>
-            {v.main.limits.map(l => {
-              const left = l.resetsAt ? Date.parse(l.resetsAt) - v.now : NaN
+        {block('claude', 'MAIN', v.lead.since ? `working ${clock(v.now - v.lead.since)}` : 'idle', 'ctx', `${v.main.percent}%`, v.main.percent / 100, [
+          field(
+            'model',
+            <Text bold>{model}</Text>,
+            <Text dimColor> · </Text>,
+            <Text color="claude">{'▮'.repeat(effort) + '▯'.repeat(4 - effort)}</Text>,
+            <Text> {v.lead.effort || 'auto'}</Text>,
+            <Text dimColor> · {v.lead.requests} req</Text>,
+          ),
+          field('ctx', <Text bold>{short(v.main.tokens)}</Text>, <Text dimColor> / {short(v.main.window)} tokens</Text>),
+          field('cost', <Text bold>${v.main.usd.toFixed(2)}</Text>, <Text dimColor> est.</Text>),
+          v.main.limits.length > 0 &&
+            field(
+              'quota',
+              ...v.main.limits.map(l => {
+                const left = l.resetsAt ? Date.parse(l.resetsAt) - v.now : NaN
 
-              return (
-                <Box flexDirection="row">
-                  <Text dimColor>
-                    {'  '}
-                    {LIMIT_NAME[l.kind] ?? l.kind}{' '}
-                  </Text>
-                  <Text color="claude">{meter(l.percent, 5)}</Text>
-                  <Text dimColor>
-                    {' '}
-                    {Math.round(l.percent)}%{Number.isFinite(left) ? ` ↻${span(left)}` : ''}
-                  </Text>
-                </Box>
-              )
-            })}
-          </Box>,
+                return (
+                  <Box flexDirection="row" marginRight={3}>
+                    <Text>{LIMIT_NAME[l.kind] ?? l.kind} </Text>
+                    <Text color="claude">{meter(l.percent, 5)}</Text>
+                    <Text bold> {Math.round(l.percent)}%</Text>
+                    <Text dimColor>{Number.isFinite(left) ? ` ↻${span(left)}` : ''}</Text>
+                  </Box>
+                )
+              }),
+            ),
           v.lead.since > 0 && (
-            <Text color="claude" wrap="truncate-end">
-              » {v.lead.tool || 'thinking'} · {v.lead.calls} tools
-            </Text>
+            <Box flexDirection="row" justifyContent="space-between">
+              <Box flexDirection="row" flexShrink={1}>
+                <Text dimColor>{'now'.padEnd(FIELD_WIDTH)}</Text>
+                <Text color="claude" wrap="truncate-end">
+                  {v.lead.tool || 'thinking'}
+                </Text>
+              </Box>
+              <Text dimColor> {v.lead.calls} tools</Text>
+            </Box>
           ),
         ])}
 

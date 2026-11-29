@@ -11,7 +11,7 @@ description: Viết sơ đồ Mermaid cho task - workflow nghiệp vụ (flowcha
 | `design/state.md` | BA (chỉ khi task đổi trạng thái dữ liệu) | Trạng thái và chuyển trạng thái được / bị cấm | `stateDiagram-v2` |
 | `design/sequence.md` | Architect | Thành phần gọi nhau theo thứ tự: FE, API, service, DB, job, bên thứ ba | `sequenceDiagram` |
 
-Mỗi file: tiêu đề `#`, 1-3 dòng giải thích, một khối ` ```mermaid `, sau đó ghi chú ngắn (AC liên quan, điểm cần chú ý). `board.py report` vẽ sẵn thành hình trong REPORT.html.
+Mỗi file: tiêu đề `#`, 1-3 dòng giải thích, một khối ` ```mermaid `, sau đó ghi chú ngắn (AC liên quan, điểm cần chú ý). `board.py report` vẽ sẵn thành hình trong task-<task-id>-report.html.
 
 ## Quy tắc chung
 - Chữ trong sơ đồ là **tiếng Việt, ngắn**, đặt trong dấu ngoặc kép khi có dấu câu: `A["Bấm Huỷ"]`.

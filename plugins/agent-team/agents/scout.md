@@ -14,7 +14,7 @@ Mục tiêu: các agent khác **không phải tự quét lại repo**. Bash ch�
 1. File/module liên quan (đường dẫn thật, 1 dòng mỗi file nói nó làm gì).
 2. Pattern đang dùng + 1-2 file mẫu nên bắt chước.
 3. Schema/bảng DB liên quan, API/route liên quan.
-4. Quy chuẩn code liên quan task (trích từ `docs/engineering/coding-standards.md` + `backend.md` / `frontend.md` theo phần task chạm, không chép cả file).
+4. Quy chuẩn code liên quan task (trích từ `docs/engineering/coding-standards.md` + `backend.md` / `frontend.md` theo phần task chạm, không chép cả file). Có `docs/engineering/constitution.md` → chép nguyên văn các dòng `C-n` task chạm tới (bỏ dòng còn `TODO`).
 5. KB nghi lỗi thời: so `verified-at` trong KB với `git log` của module, ghi module nào KB cũ.
 6. Câu hỏi còn mở (nhãn `Assumption`).
 6b. **Hàm có sẵn liên quan**: với mỗi model / bảng task chạm tới, chép từ `docs/functions/<model>.md` các dòng có thể dùng lại (≤ 10 dòng: Hàm | Ý nghĩa | file:dòng). Model chưa có file chỉ mục → ghi "chưa có chỉ mục <model>" để Lead biết.

@@ -540,6 +540,49 @@ open(os.path.join(ev, "TC-1-normal-1280.png"), "w").write("x")
 gate("S5 E2E PASS, đủ ảnh mọi chiều rộng", S5OK + "- UI mockup: YES\n- E2E: PASS\n", "Bash", S5, None, OK)
 gate("test-executor chạy e2e qua clone", S5OK, "Bash", {"command": ".claude/agent-team/agent-db.sh e2e T1"}, "test-executor", OK)
 gate("test-designer (chỉ đọc) chạy e2e", S5OK, "Bash", {"command": ".claude/agent-team/agent-db-clone.sh e2e T1"}, "test-designer", OK)
+S4 = {"command": "echo S4 > .agent-team/stage"}
+VUA = "- Loại: VỪA\n\n## 1. Yêu cầu\n- AC-1: Given a When b Then c\n- AC-2: Given d When e Then f\n"
+_cases = os.path.join(gp, "docs/testing/cases/T1.md")
+os.makedirs(os.path.dirname(_cases), exist_ok=True)
+gate("S4 task VỪA chưa có test case: chặn", VUA, "Bash", S4, None, B)
+open(_cases, "w").write("| TC-1 | AC-1 | request |\n")
+gate("S4 task VỪA, AC-2 chưa có test case: chặn", VUA, "Bash", S4, None, B)
+open(_cases, "w").write("| TC-1 | AC-1 | request |\n| TC-2 | AC-2 | request |\n")
+gate("S4 task VỪA đủ test case: cho qua", VUA, "Bash", S4, None, OK)
+gate("S4 task NHỎ không kiểm trace", "- Loại: NHỎ\n", "Bash", S4, None, OK)
+gate("S5 task VỪA chưa có dòng kết quả: chặn", VUA + S5OK + "- E2E: N/A\n", "Bash", S5, None, B)
+_report = os.path.join(gp, "docs/testing/test-report.md")
+open(_report, "w").write("| T1 | AC-1 | t | PASS | x |\n| T1 | AC-2 | t | PASS | x |\n")
+gate("S5 task VỪA đủ dòng kết quả: cho qua", VUA + S5OK + "- E2E: N/A\n", "Bash", S5, None, OK)
+os.remove(_cases)
+os.remove(_report)
+_s5 = S5OK + "- E2E: N/A\n"
+open(_report, "w").write("| T1 | AC-1 | t1 | PASS | x |\n| T1 | AC-2 | E2E-M9-03 | FAIL | ngoài diff |\n| T2 | AC-1 | t | FAIL | x |\n")
+gate("S5 test-report còn dòng FAIL: chặn", _s5, "Bash", S5, None, B)
+open(_report, "w").write("| T1 | AC-1 | t1 | PASS | x |\n| T1 | AC-2 | t2 | NOT RUN | x |\n")
+gate("S5 test-report còn NOT RUN: chặn", _s5, "Bash", S5, None, B)
+gate("S5 NOT RUN khi Chế độ test MVP: cho qua", S5OK + "- Chế độ test: MVP\n- E2E: DEFER\n", "Bash", S5, None, OK)
+open(_report, "w").write("| T1 | AC-1 | t1 | PASS | x |\n| T1 | AC-2 | t2 | BLOCKED | x |\n")
+gate("S5 BLOCKED dù MVP: chặn", S5OK + "- Chế độ test: MVP\n- E2E: DEFER\n", "Bash", S5, None, B)
+open(_report, "w").write("| T1 | AC-1 | t1 | PASS | x |\n| T2 | AC-1 | t | FAIL | của task khác |\n")
+gate("S5 mọi dòng của task PASS (FAIL của task khác không tính): cho qua", _s5, "Bash", S5, None, OK)
+os.remove(_report)
+PKG = "## 15. Package\n| Package | Phương án khác | Vì sao chọn |\n|---|---|---|\n"
+gate("S5 Package mới còn TODO: chặn", S5OK + "- E2E: N/A\n- Package mới: TODO\n", "Bash", S5, None, B)
+gate("S5 Package mới: KHÔNG: cho qua", S5OK + "- E2E: N/A\n- Package mới: KHÔNG\n", "Bash", S5, None, OK)
+gate("S5 Package mới: YES, mục 15 trống: chặn", S5OK + "- E2E: N/A\n- Package mới: YES\n" + PKG, "Bash", S5, None, B)
+gate("S5 Package mới: YES, có dòng so sánh: cho qua", S5OK + "- E2E: N/A\n- Package mới: YES\n" + PKG + "| dayjs 1.11 | date-fns, tự viết | nhẹ |\n", "Bash", S5, None, OK)
+S6OK = "- Code review: APPROVED\n- Security review: APPROVED\n- Cập nhật KB: KHÔNG CẦN\n- Bài học: KHÔNG CÓ\n"
+gate("S6 Converge còn TODO: chặn", S6OK + "- Converge: TODO\n", "Bash", S6, None, B)
+gate("S6 Converge: CONVERGED: cho qua", S6OK + "- Converge: CONVERGED\n", "Bash", S6, None, OK)
+gate("S6 Converge: N/A: cho qua", S6OK + "- Converge: N/A\n", "Bash", S6, None, OK)
+gate("S6 TASK cũ không có dòng Converge: cho qua", S6OK, "Bash", S6, None, OK)
+gate("S6 Điểm chất lượng còn TODO: chặn", S6OK + "- Điểm chất lượng: TODO\n", "Bash", S6, None, B)
+gate("S6 Điểm chất lượng có điểm 3: chặn", S6OK + "- Điểm chất lượng: 4/5/3/4\n", "Bash", S6, None, B)
+gate("S6 Điểm chất lượng thiếu 1 điểm: chặn", S6OK + "- Điểm chất lượng: 4/5/4\n", "Bash", S6, None, B)
+gate("S6 Điểm chất lượng mọi điểm >= 4: cho qua", S6OK + "- Điểm chất lượng: 4/5/4/4\n", "Bash", S6, None, OK)
+gate("S6 Điểm chất lượng N/A khi không có E2E: cho qua", S6OK + "- E2E: N/A\n- Converge: CONVERGED\n- Điểm chất lượng: N/A\n", "Bash", S6, None, OK)
+gate("S6 Điểm chất lượng N/A khi E2E PASS + CONVERGED: chặn", S6OK + "- E2E: PASS\n- Converge: CONVERGED\n- Điểm chất lượng: N/A\n", "Bash", S6, None, B)
 gate("S5 còn gap mở", "- Kết quả test: PASS\n- Lint/format: PASS\n- Gap còn mở: 2\n", "Bash", S5, None, B)
 gate("S5 chưa điền gap", "- Kết quả test: PASS\n- Lint/format: PASS\n- Gap còn mở: TODO\n", "Bash", S5, None, B)
 DONE = "- Code review: APPROVED\n- Security review: APPROVED\n- Cập nhật KB: YES\n- Bài học: YES\n"
@@ -575,6 +618,9 @@ ch = [
     ("challenger cat TASK bằng Bash bị chặn", "Bash", {"command": "cat docs/agent-tasks/T1/TASK.md"}, "challenger", gp, B),
     ("challenger grep agent-tasks bị chặn", "Grep", {"path": "docs/agent-tasks"}, "challenger", gp, B),
     ("challenger Glob agent-tasks bị chặn", "Glob", {"glob": "docs/agent-tasks/**"}, "challenger", gp, B),
+    ("challenger đọc ảnh bằng chứng", "Read", {"file_path": "docs/testing/evidence/T1/TC1-ok-1280.png"}, "challenger", gp, OK),
+    ("challenger chạy e2e", "Bash", {"command": ".claude/agent-team/agent-db.sh e2e T1"}, "challenger", gp, OK),
+    ("challenger ls ảnh bằng chứng", "Bash", {"command": "ls docs/testing/evidence/T1/"}, "challenger", gp, OK),
     ("challenger đọc code", "Read", {"file_path": "app/a.rb"}, "challenger", gp, OK),
     ("challenger git diff", "Bash", {"command": "git diff develop...HEAD"}, "challenger", gp, OK),
     ("challenger sửa code bị chặn", "Edit", {"file_path": "app/a.rb"}, "challenger", gp, B),

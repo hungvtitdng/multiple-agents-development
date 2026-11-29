@@ -69,6 +69,7 @@ Viết lại hệ thống cũ ───────────▶ C
 │   │   ├── tasks.md     ← /agent-team:tasks - chạy nhiều task độc lập, mỗi task 1 phiên nền
 │   │   ├── ask.md       ← /agent-team:ask    - hỏi về logic dự án, có dẫn nguồn
 │   │   ├── kb.md        ← /agent-team:kb     - dựng/làm đầy KB từ code (nhiều Scout, kiểm bằng kb-check)
+│   │   ├── logic.md     ← /agent-team:logic  - viết lại logic sản phẩm thành 1 file HTML cho client duyệt Đúng / Sai
 │   │   ├── audit.md     ← /agent-team:audit  - audit dự án cũ: cấu trúc, code, bảo mật, KB, skill → duyệt → sửa, lỗi code vào Backlog
 │   │   └── init.md      ← /agent-team:init   - cài cho 1 project, dựng KB
 │   ├── hooks/           ← hooks.json, guard.py (chặn thật), show_post.py, heartbeat.py, sync.py (đầu phiên chép script + status line)
@@ -89,7 +90,7 @@ Viết lại hệ thống cũ ───────────▶ C
 | Chuẩn bị | scout | sonnet |
 | Làm | backend-dev, frontend-dev, test-executor | sonnet |
 | Kiểm | code-reviewer | sonnet |
-| Kiểm (mù ticket, VỪA/LỚN, ở S5) | challenger: chỉ nhận yêu cầu gốc + diff, tự dựng lại yêu cầu, chấm met / not met / can't tell. Hook chặn nó đọc `docs/` | sonnet |
+| Kiểm (mù ticket, VỪA/LỚN, ở S5) | challenger: chỉ nhận yêu cầu gốc + diff, tự dựng lại yêu cầu, chấm met / not met / can't tell; task có UI thì tự chạy lại E2E, xem ảnh, chấm 4 điểm chất lượng (mọi điểm ≥ 4 mới qua S6). Hook chặn nó đọc `docs/` (trừ ảnh `docs/testing/evidence/`) | sonnet |
 | Kiểm | security (bắt buộc mọi task) | opus |
 | Debate (chỉ khi task có UI) | ui-designer: wireframe đen trắng đủ chức năng + trạng thái, hỏi WHY về luồng thao tác | sonnet |
 | Task LỚN | technical-architect (tách khỏi Architect) | opus |
@@ -135,7 +136,8 @@ Viết lại hệ thống cũ ───────────▶ C
 ```
 - Agent tự đọc board nên Lead **không chép lại** ý kiến giữa các lượt. Điểm chấm vẫn chỉ trả riêng về Lead.
 - Thiết kế mỗi task (`design/`): workflow nghiệp vụ + sơ đồ trạng thái (BA), sequence (Architect), wireframe đen trắng (ui-designer). Báo cáo vẽ sẵn sơ đồ thành hình (cần `mmdc`), nhúng wireframe, client xác nhận từng mục. Mẫu: `examples/design-sample/`.
-- Báo cáo mỗi task: `board.py report <task-id>` → `docs/agent-tasks/<task-id>/REPORT.html` (dashboard gửi client: giả định tô đỏ để client xác nhận, bảng so sánh phương án) + `REPORT.md`. Xem mẫu: `examples/report-sample.html`.
+- Báo cáo mỗi task: `board.py report <task-id>` → `docs/agent-tasks/<task-id>/task-<task-id>-report.html` (dashboard gửi client: giả định tô đỏ để client xác nhận, bảng so sánh phương án) + `task-<task-id>-report.md`. Xem mẫu: `examples/report-sample.html`.
+- Báo cáo dự án: `docs/report/REPORT.md` (1 file, `board.py report` tự tạo lại): % module / yêu cầu / task xong, mọi giả định team tự quyết, logic (yêu cầu, luồng, quy tắc), chi tiết từng task.
 - Hook chặn: post bằng tên role khác, role dùng `open/close/summary/export`, challenger đọc board, gọi board qua biến.
 
 | Skill (`agent-team:<tên>`) | Ai dùng |
@@ -241,6 +243,12 @@ Task con         T-1..n: /agent-team:task docs/product/modules/<tên> T-<n>, l�
 
 - Hook: task `Loại: MODULE` chỉ làm tài liệu (chặn S3). Task con (`- Module: <thư mục>` trong TASK.md) chỉ sang S3 khi `MODULE.md` có `Owner duyệt: APPROVED`; sang S6 chạy `gap-check --dir=<thư mục>`.
 - File trong thư mục module cùng chủ sở hữu như `docs/product/` (BA, ui-designer, còn lại Lead).
+
+## Gửi client duyệt logic (`/agent-team:logic`)
+
+- `/agent-team:logic [--fable | --opus | --sonnet | --haiku] [<module>]`: Scout đọc KB → schema → BE → FE → test / job / config, ghi `docs/logic/*.md`, dựng `docs/logic-review.html` (tổng quan, vai trò, luồng, từng trang, dữ liệu, trạng thái, quy tắc, việc tự động, chỗ chưa khớp, câu hỏi). Cờ chọn model đọc; không ghi cờ = `fable`, không có thì `opus`.
+- `logic.py check` chặn báo đủ khi còn file code chưa mục nào dẫn tới, bảng chưa có mục, trang thiếu 1 trong 5 phần, mục thiếu nhãn / nguồn. File không có logic ghi `docs/logic/skip.md` kèm lý do.
+- Client mở HTML, chọn Đúng / Sai / Góp ý từng mục, bấm "Xuất kết quả", gửi lại file `.json` → `/agent-team:logic import <file.json>` ghi `docs/logic/review.md` và Backlog.
 
 ## Hỏi về logic dự án (`/agent-team:ask <câu hỏi>`)
 

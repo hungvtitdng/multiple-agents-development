@@ -124,8 +124,10 @@ os.makedirs(td, exist_ok=True)
 open(os.path.join(td, "TASK.md"), "w", encoding="utf-8").write(
     "## Điều kiện\n- Loại: VỪA\n- Phương án chốt: B\n\n## 0. Yêu cầu gốc\nHuỷ một phần đơn\n\n## 6. Phương án được chốt\n- B vì giữ lịch sử\n")
 code, out = run("report", W)
-rep = open(os.path.join(td, "REPORT.md"), encoding="utf-8").read() if code == 0 else ""
-check("report tạo REPORT.md", code == 0)
+rep = open(os.path.join(td, f"task-{W}-report.md"), encoding="utf-8").read() if code == 0 else ""
+_all = os.path.join(tmp, "docs", "agent-tasks", "all-tasks-report.html")
+check("report tạo báo cáo tổng quát có link task", os.path.isfile(_all) and f"{W}/task-{W}-report.html" in open(_all, encoding="utf-8").read())
+check("report tạo task-<id>-report.md", code == 0)
 check("report có kết quả từ TASK.md", "| Phương án chốt | B |" in rep and "Huỷ một phần đơn" in rep)
 check("report có bảng WHY + người không đồng ý", "| WHY-1 |" in rep and "business-analyst: vì sao không thêm cột" in rep)
 check("report có số liệu theo role", "| Role | Bài post | WHY đã hỏi |" in rep and "| WHY còn mở | 1 |" in rep)
@@ -140,8 +142,8 @@ open(os.path.join(td, "TASK.md"), "w", encoding="utf-8").write(
     "### B. Bảng mới\n- Mô tả: bảng huỷ\n- Ưu: giữ lịch sử\n- Nhược: thêm bảng\n- Kết luận: Chọn\n\n"
     "## 5. Bảng điểm\n| Tiêu chí | Trọng số | A | B |\n|---|---|---|---|\n| Đáp ứng AC | ×3 | 2 | 5 |\n| Công sức | ×1 | 5 | 3 |\n")
 code, out = run("report", W)
-rep = open(os.path.join(td, "REPORT.md"), encoding="utf-8").read()
-html = open(os.path.join(td, "REPORT.html"), encoding="utf-8").read() if code == 0 else ""
+rep = open(os.path.join(td, f"task-{W}-report.md"), encoding="utf-8").read()
+html = open(os.path.join(td, f"task-{W}-report.html"), encoding="utf-8").read() if code == 0 else ""
 check("report giả định: [!CAUTION] + đủ cột", "[!CAUTION]" in rep and "| Phương án khác đã xét | Ưu | Nhược |" in rep)
 check("giả định xếp Cao trước Thấp", rep.index("Khuyến mãi?") < rep.index("Hoàn phí ship?"))
 check("giả định từ WHY chốt assumption được gộp vào", "vì sao cần 2 bước?" in rep)
@@ -150,6 +152,26 @@ check("HTML: giả định client đã xác nhận không còn ô chọn", "pill
 check("HTML: bảng so sánh phương án, B điểm cao nhất", 'class="otable"' in html and "Điểm cao nhất" in html and "<b>18</b>/20" in html)
 check("HTML tự chứa, không tải ngoài", "http://" not in html and "https://" not in html)
 
+# ---- báo cáo dự án: docs/report/REPORT.md ----
+_pd = os.path.join(tmp, "docs", "product")
+os.makedirs(_pd, exist_ok=True)
+open(os.path.join(_pd, "APP.md"), "w", encoding="utf-8").write(
+    "# Shop\n\n## Cổng\n- Owner duyệt: APPROVED\n\n## Module (thứ tự build)\n"
+    "| M | Module | Gồm R | Phụ thuộc | Loại | Tag | Task-id | Người chạy | Trạng thái |\n|---|---|---|---|---|---|---|---|---|\n"
+    "| M-1 | Đơn hàng | R-1..R-2 | | VỪA | | | | DONE |\n| M-2 | Hoàn tiền | R-3 | M-1 | VỪA | | | | DOING |\n")
+open(os.path.join(_pd, "requirements.md"), "w", encoding="utf-8").write(
+    "# Yêu cầu\n\n> BA ghi.\n\n| R | Yêu cầu | Nguồn |\n|---|---|---|\n| R-1 | Tạo đơn | B-1 |\n| R-2 | Huỷ đơn | B-1 |\n| R-3 | Hoàn tiền | B-2 |\n")
+open(os.path.join(_pd, "flows.md"), "w", encoding="utf-8").write("# Luồng nghiệp vụ\n\n## F-1: Huỷ đơn\n\n```mermaid\nflowchart TD\n  A --> B\n```\n")
+code, out = run("report", W)
+_rp = os.path.join(tmp, "docs", "report", "REPORT.md")
+prj = open(_rp, encoding="utf-8").read() if os.path.isfile(_rp) else ""
+check("REPORT.md: tạo ở docs/report + in đường dẫn", code == 0 and "docs/report/REPORT.md" in out)
+check("REPORT.md: % module, yêu cầu, task", "| Module | 1 | 2 | 50% |" in prj and "| Yêu cầu (R) | 2 | 3 | 67% |" in prj and "| Task | 0 |" in prj)
+check("REPORT.md: liệt kê yêu cầu chưa xong", "Yêu cầu chưa xong: R-3" in prj)
+check("REPORT.md: gom giả định mọi task, đếm đã xác nhận", f"| {W} | Khuyến mãi? | Theo giá sau KM |" in prj and "| Giả định đã được client xác nhận | 1 |" in prj)
+check("REPORT.md: nhúng bảng module + logic (yêu cầu, luồng)", "| M-2 | Hoàn tiền |" in prj and "| R-3 | Hoàn tiền | B-2 |" in prj and "#### F-1: Huỷ đơn" in prj)
+check("REPORT.md: có mục từng task, bỏ mục chưa điền", f"### {W}" in prj and "**Kết quả test**" not in prj)
+
 # ---- thiết kế: sơ đồ + mockup trong report ----
 dd = os.path.join(td, "design")
 os.makedirs(dd, exist_ok=True)
@@ -157,8 +179,8 @@ open(os.path.join(dd, "workflow.md"), "w", encoding="utf-8").write("# W\n\n```me
 open(os.path.join(dd, "mockup-huy-don.html"), "w", encoding="utf-8").write("<!doctype html><title>Huỷ đơn</title><p>wire</p>")
 ENV["AGENT_TEAM_NO_MMDC"] = "1"
 code, out = run("report", W)
-rep = open(os.path.join(td, "REPORT.md"), encoding="utf-8").read()
-html = open(os.path.join(td, "REPORT.html"), encoding="utf-8").read()
+rep = open(os.path.join(td, f"task-{W}-report.md"), encoding="utf-8").read()
+html = open(os.path.join(td, f"task-{W}-report.html"), encoding="utf-8").read()
 check("MD: khối mermaid + mockup để client xác nhận", "```mermaid" in rep and "M-1 · Màn hình **Huỷ đơn**" in rep)
 check("HTML không có mmdc: hiện mã + hướng dẫn cài", 'class="mmd"' in html and "mermaid-cli" in html)
 check("HTML: mockup nhúng iframe + ô xác nhận", 'class="mock"' in html and 'data-id="M-1 Huỷ đơn"' in html and 'name="W-1"' in html)
@@ -166,7 +188,7 @@ del ENV["AGENT_TEAM_NO_MMDC"]
 import shutil
 if shutil.which("mmdc"):
     code, out = run("report", W)
-    html = open(os.path.join(td, "REPORT.html"), encoding="utf-8").read()
+    html = open(os.path.join(td, f"task-{W}-report.html"), encoding="utf-8").read()
     check("HTML có mmdc: sơ đồ vẽ sẵn thành SVG, id riêng", '<div class="diagram"><svg' in html and "my-svg" not in html)
 
 # ---- tóm tắt bắt buộc trước khi đóng lượt + đọc đúng 1 câu WHY ----
@@ -190,7 +212,7 @@ open(os.path.join(dd, "mockup-huy-don.html"), "w", encoding="utf-8").write(
     '<!doctype html><title>Huỷ đơn</title><link rel="stylesheet" href="_wf.css"><p>wire</p><script src="_wf.js"></script>')
 ENV["AGENT_TEAM_NO_MMDC"] = "1"
 run("report", W)
-html = open(os.path.join(td, "REPORT.html"), encoding="utf-8").read()
+html = open(os.path.join(td, f"task-{W}-report.html"), encoding="utf-8").read()
 check("report: mockup nhúng có sẵn CSS / JS dùng chung", "border:2px dashed #666" in html and "var WF=1;" in html and "_wf.css" not in html)
 del ENV["AGENT_TEAM_NO_MMDC"]
 

@@ -75,7 +75,7 @@ customElements.define('app-header', class extends HTMLElement {
 ```
 
 ## File dùng chung bảng hướng dẫn (viết 1 lần, mọi màn link tới, không chép vào từng màn)
-Cùng thư mục `design/`: `_wf.css` (khung 2 bên, trường hợp, bảng hướng dẫn; **không** style trang app, trang app dùng Tailwind) và `_wf.js` (chọn trường hợp, vai trò, luồng, hiện mã). ui-designer tạo **1 lần** bằng cách chép nguyên 2 khối dưới; sửa thì sửa ở đây, không chép lại vào màn. Style riêng của 1 màn (ít dòng) được để `<style>` nhỏ trong màn đó. `board.py report` tự chèn 2 file này khi nhúng mockup vào REPORT.html.
+Cùng thư mục `design/`: `_wf.css` (khung 2 bên, trường hợp, bảng hướng dẫn; **không** style trang app, trang app dùng Tailwind) và `_wf.js` (chọn trường hợp, vai trò, luồng, hiện mã). ui-designer tạo **1 lần** bằng cách chép nguyên 2 khối dưới; sửa thì sửa ở đây, không chép lại vào màn. Style riêng của 1 màn (ít dòng) được để `<style>` nhỏ trong màn đó. `board.py report` tự chèn 2 file này khi nhúng mockup vào task-<task-id>-report.html.
 
 `_wf.css`
 ```css
