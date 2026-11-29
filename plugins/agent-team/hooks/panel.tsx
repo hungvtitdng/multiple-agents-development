@@ -373,9 +373,9 @@ export const register: Register = on => {
 
       return (
         <Box flexDirection="row" overflow="hidden">
-          <Text color={color} wrap="clip">
-            ●{'▬'.repeat(strong)}
-          </Text>
+          <Box flexShrink={0}>
+            <Text color={color}>●{'━'.repeat(strong)}</Text>
+          </Box>
           <Text color={color} wrap="clip">
             {'─'.repeat(inner - 1 - strong)}
           </Text>
@@ -515,7 +515,7 @@ export const register: Register = on => {
         {hasBatch &&
           block('suggestion', 'TASKS', `${count('run')} running`, 'agents', String(batchAgents), count('done') / Math.max(1, tasksAll), [
             legend([
-              { color: 'suggestion', mark: '▬', text: `${count('done')} done` },
+              { color: 'suggestion', mark: '━', text: `${count('done')} done` },
               { color: 'suggestion', mark: '●', text: `${count('run')} running` },
               { color: 'warning', mark: '⏸', text: `${count('ask')} waiting` },
               { color: 'suggestion', mark: '─', text: `${b.queue.length} queued` },
@@ -581,7 +581,7 @@ export const register: Register = on => {
         {sep}
         {block('success', 'AGENTS', `${running.length} running`, 'total', String(v.rows.length), agentsDone / Math.max(1, v.rows.length), [
           legend([
-            { color: 'success', mark: '▬', text: `${agentsDone} done` },
+            { color: 'success', mark: '━', text: `${agentsDone} done` },
             { color: 'success', mark: '●', text: `${running.length - v.rows.filter(isHungRow).length} running` },
             { color: 'error', mark: '✗', text: `${agentsBad} failed` },
           ]),

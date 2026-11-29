@@ -1,3 +1,12 @@
+# Release notes - 29/11/2026 (v0.48.3 - panel trên Claude Desktop)
+
+## Thay đổi
+- Panel: phần đậm và phần mảnh của thanh tiến độ nằm cùng một đường giữa trên Claude Desktop.
+- Panel: chấm tròn đầu thanh tiến độ không còn bị cắt một nửa trên Claude Desktop.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 29/11/2026 (v0.48.1 - panel trên Claude Desktop)
 
 ## Thay đổi

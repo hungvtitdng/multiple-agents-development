@@ -89,7 +89,7 @@ test('the pane draws every block from a stored view', async ($, on) => {
       /^ · /,
       /^SESSION$/,
       / · log/,
-      /^●▬+$/,
+      /^●━+$/,
       /─/,
     ]
     const missing = []
