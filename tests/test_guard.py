@@ -1206,5 +1206,22 @@ for desc, conf, tool, ti, exp in [
     total += 1
     print(f"{'PASS' if got == exp else 'FAIL'}  {desc}  (expect {exp}, got {got})")
 
+dbm = make_repo()
+dbw = os.path.join(dbm, ".worktrees", "t9")
+sh(dbm, "git", "worktree", "add", "-q", dbw, "-b", "task/t9")
+for p_ in (dbm, dbw):
+    os.makedirs(os.path.join(p_, ".claude"))
+    open(os.path.join(p_, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n')
+dbc = [
+    ("db:migrate ở thư mục chính: chặn", "Bash", {"command": "bin/rails db:migrate"}, "backend-dev", dbm, B),
+    ("db:migrate trong worktree: được", "Bash", {"command": "bin/rails db:migrate"}, "backend-dev", dbw, OK),
+    ("db:schema:load trong worktree, exec -w: được", "Bash", {"command": "docker compose exec -w /var/www/.worktrees/t9 app bin/rails db:schema:load"}, "backend-dev", dbw, OK),
+    ("worktree nhưng exec không -w (chạy main trong container): chặn", "Bash", {"command": "docker compose exec app bin/rails db:migrate"}, "backend-dev", dbw, B),
+    ("cd <worktree> && db:migrate từ thư mục chính: được", "Bash", {"command": f"cd {dbw} && bin/rails db:migrate"}, "backend-dev", dbm, OK),
+]
+for c in dbc:
+    check(*c)
+total += len(dbc)
+
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

@@ -1,3 +1,14 @@
+# Release notes - 30/11/2026 (v0.50.0 - lệnh DB chạy thẳng trong worktree)
+
+## Thay đổi
+- `CLONE_MODE=schema`: `.env` của worktree là bản copy từ `.env` main + giá trị `SCHEMA_ENV` của task (`DB_DATABASE=<DB_NAME>_<task>`...), làm mới mỗi lần chạy `agent-db.sh`. Không còn symlink.
+- Hook: `db:migrate`, `db:schema:load`, `DROP`... chỉ chặn ở thư mục chính và khi `docker compose exec` không có `-w`. Trong worktree thì chạy thẳng được.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Worktree đang có: chạy `.claude/agent-team/agent-db.sh up <task-id>` một lần để thay symlink `.env` bằng bản copy.
+- Compose service app: có thể bỏ volume `./.env:/var/www/.env:ro`.
+
 # Release notes - 30/11/2026 (v0.49.0 - agent researcher)
 
 ## Thay đổi

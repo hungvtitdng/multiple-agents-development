@@ -252,11 +252,23 @@ clone_dir() {
   cp -a "$1" "$2"
 }
 
+write_env() {
+  [ "$ROOT" != "$MAIN" ] && [ -f "$MAIN/.env" ] || return 0
+  local pair keys="" lines=""
+  for pair in ${SCHEMA_ENV:-DB_DATABASE=\{db\}}; do
+    pair="${pair//\{db\}/$SDB}"; pair="${pair//\{task\}/$TS}"
+    keys="$keys|${pair%%=*}"; lines="$lines$pair"$'\n'
+  done
+  rm -f "$ROOT/.env"
+  { grep -vE "^(${keys#|})=" "$MAIN/.env" || true; printf '%s' "$lines"; } > "$ROOT/.env"
+  chmod 600 "$ROOT/.env"
+}
+
 link_deps() {
   # vendor / node_modules: mỗi worktree 1 bản riêng (clone từ thư mục chính); lock khác main → cài trong worktree
   [ "$ROOT" != "$MAIN" ] || return 0
   local d lock cmd
-  [ -e "$ROOT/.env" ] || [ ! -f "$MAIN/.env" ] || ln -s ../../.env "$ROOT/.env"
+  write_env
   stamp_locks
   for d in ${SHARED_DEPS:-vendor:composer.lock node_modules:package-lock.json}; do
     lock="${d#*:}"; d="${d%%:*}"
@@ -297,6 +309,7 @@ main_deps() {
 }
 
 run_schema() {
+  write_env
   schema_envs
   echo ">> [$APP_SERVICE:$CPATH] DB=$SDB · $1"
   dc exec -T -w "$CPATH" "${ENVS[@]}" "$APP_SERVICE" sh -c "$1"

@@ -224,13 +224,27 @@ def check_env_copy(cmd, cwd):
                       "Cần bản riêng thì đặt tên dạng `.env.<tên>`")
 
 
-def check_db(cmd):
+EXEC_RE = re.compile(r"\b(docker\s+(compose\s+)?exec|docker-compose\s+exec)\b")
+WORKDIR_RE = re.compile(r"(^|\s)(-w|--workdir)(\s|=)")
+
+
+def in_worktree(cwd):
+    c1, gd = git(cwd, "rev-parse", "--absolute-git-dir")
+    c2, cd = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return c1 == 0 and c2 == 0 and os.path.realpath(gd) != os.path.realpath(cd)
+
+
+def check_db(cmd, cwd):
     for tk in parse(cmd):
         fc = first_cmd(tk)
         if fc in READ_ONLY_FIRST or fc.startswith(CLONE_SCRIPT):
             continue
-        if DB_TASK_RE.search(" ".join(tk)):
-            block("migration/lệnh DB chỉ được chạy qua agent-db.sh (DB riêng của task), không đụng DB thật")
+        line = " ".join(tk)
+        if DB_TASK_RE.search(line):
+            if not in_worktree(cwd):
+                block("lệnh DB ở thư mục chính chạy vào DB dev thật: chạy trong worktree của task, hoặc qua agent-db.sh")
+            if EXEC_RE.search(line) and not WORKDIR_RE.search(line):
+                block("exec không có -w chạy ở thư mục chính trong container (DB dev thật): thêm `-w <thư mục worktree>`")
         if MIGRATION_GEN_RE.search(" ".join(tk)):
             block("sinh file migration chỉ qua `.claude/agent-team/agent-db.sh generate <task-id> <Tên> [field:type...]` (generator chạy trong container)")
 
@@ -1602,7 +1616,7 @@ def main():
         check_secret_tokens(cmd)
         check_env_dump(cmd)
         check_env_copy(cmd, cwd)
-        check_db(cmd)
+        check_db(cmd, cwd)
         check_shared_container(cmd, cwd)
         check_git(cmd, cwd, role)
         check_rm(cmd)
