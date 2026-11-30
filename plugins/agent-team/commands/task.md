@@ -183,9 +183,9 @@ lặp tới hết việc:
      → S5 APPROVED + điền `Cập nhật KB`, `Bài học` trong TASK.md của worktree → **1 commit cho cả task**:
      `$P commit <M-n/T-k> all "<mô tả task>" --set MERGE_WAIT` (task ĐÃ CHIA không `echo S6` trong worktree: merge là bước đóng)
      GAP → `$P set <task> GAP --note ..` + debate nhỏ (mục 7b), task khác chạy tiếp. Đổi contract → dừng các task dùng contract đó.
-  4. $P merge-begin <task>  → merge --no-commit vào branch phiên (conflict → --abort, task FIX)
+  4. $P merge-begin <task>  → rebase branch task lên branch phiên, squash 1 commit, merge --ff-only (conflict → --abort, task FIX: dev rebase + sửa conflict trong worktree rồi MERGE_WAIT lại)
      chạy INTEGRATION_CMD (mặc định `TEST_CMD` + E2E **của module** `agent-db.sh e2e <task> --grep @m<n>` + spec task đã sửa, ở thư mục chính; **toàn bộ E2E chỉ chạy ở M-E2E** / trước demo)
-     $P merge-end <task> pass|fail → pass: commit merge, **dọn** (xoá container `agent-clone-` / `agent-e2e-` của task, kill process còn chạy trong worktree), xoá worktree, ✅ (module đủ ✅ → tag); bạn **TaskStop** ngay mọi agent + shell nền (`run_in_background`) của task đó, không để treo · fail: --abort, task FIX
+     $P merge-end <task> pass|fail → pass: **dọn** (xoá container `agent-clone-` / `agent-e2e-` của task, kill process còn chạy trong worktree), xoá worktree, ✅ (module đủ ✅ → tag); bạn **TaskStop** ngay mọi agent + shell nền (`run_in_background`) của task đó, không để treo · fail: lùi commit vừa merge, task FIX
      module ✅ → ở thư mục chính: Trạng thái DONE trong `APP.md`, `gap-check.py --spec`, commit `[lead] <task-id app>: M-n xong`
   5. Dán `$P status` vào chat (1 lần mỗi vòng), quay lại 1.
 ```
@@ -252,8 +252,8 @@ Dev/test-executor thiếu thông tin thì dừng đúng phần đó và trả **
 Lỗi thuộc sản phẩm của người khác → ghi vào kết quả giao lại cho đúng chủ, không sửa hộ.
 
 ## 9. Git
-- **Chỉ bạn (Lead) dùng git ghi** (commit, push, merge, tag, worktree); agent bị hook chặn. **Mỗi task 1 commit**, làm ở S6 sau khi review `APPROVED` (mục 2 "Ít lượt gọi"): `pool.py commit <task-id> all "<mô tả task>"` → **một dòng** `[team] <task-id>: <mô tả>`. Trước đó không commit từng bước; sửa theo review cũng không commit riêng. Việc chưa commit vẫn nằm trên đĩa trong worktree: resume đọc `git status` + `git diff`. Không body, không Co-authored-by/Signed-off-by (hook chặn). Board và `docs/` commit cùng repo chính.
-- Push: `git push -u origin task/<task-id>` (`PUSH=0`: không push, báo user branch nằm ở máy). Nhiều repo: commit/push trong từng repo (`git -C ../FrontEnd push -u origin task/<task-id>`), mỗi repo chỉ commit file của repo đó.
+- **Chỉ bạn (Lead) dùng git ghi** (commit, push, merge, tag, worktree); agent bị hook chặn. **Mỗi task 1 commit, 1 message** (`pool.py commit` tự squash nếu branch task có nhiều commit; đã push thì push lại bằng `git push --force-with-lease`, hook chỉ cho khi branch chưa merge vào nhánh gốc), làm ở S6 sau khi review `APPROVED` (mục 2 "Ít lượt gọi"): `pool.py commit <task-id> all "<mô tả task>"` → **một dòng** `[team] <task-id>: <mô tả>`. Trước đó không commit từng bước; sửa theo review cũng không commit riêng. Việc chưa commit vẫn nằm trên đĩa trong worktree: resume đọc `git status` + `git diff`. Không body, không Co-authored-by/Signed-off-by (hook chặn). Board và `docs/` commit cùng repo chính.
+- Push: `git push -u origin task/<task-id>` (`PUSH=0` hoặc `AUTO_PUSH=false`: không push, báo user branch nằm ở máy). Quy tắc này áp dụng cho mọi lần push trong `task`, `module`, `app`, `fix`. Nhiều repo: commit/push trong từng repo (`git -C ../FrontEnd push -u origin task/<task-id>`), mỗi repo chỉ commit file của repo đó.
 - Không push/merge vào main/develop, không force push, không rewrite lịch sử, không tạo PR, không xoá branch. Hook chặn commit / push có secret, `.env*`, key, dump DB. `.env*` được xem / sửa, không in giá trị KEY ra chat / board.
 
 ## 10. Báo cáo cho user (cuối cùng)

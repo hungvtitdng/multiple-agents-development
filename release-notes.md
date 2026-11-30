@@ -1,3 +1,25 @@
+# Release notes - 30/11/2026 (v0.52.0 - mỗi task 1 commit)
+
+## Thay đổi
+- `pool.py commit`: branch task có nhiều commit → tự squash về 1 commit, giữ message `[team]` đầu tiên.
+- `pool.py merge-begin`: squash → rebase branch task lên branch phiên → `merge --ff-only`. Không còn commit `merge`. Conflict → task FIX, dev rebase + sửa trong worktree.
+- `merge-end fail`: lùi commit vừa merge (`reset --keep HEAD~1`).
+- Hook: cho `git push --force-with-lease` chỉ khi đẩy branch đang đứng và branch chưa merge vào `develop` / `master` / `main` / `BASE_BRANCH`. `--force`, `-f`, `+ref` vẫn chặn.
+- `/agent-team:fix`: branch đã merge → tạo branch mới `<branch cũ>-fix<n>` từ nhánh gốc.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Pool đang có task `MERGING` (merge kiểu cũ): xong `merge-end` trước khi cập nhật.
+
+# Release notes - 30/11/2026 (v0.51.0 - AUTO_PUSH)
+
+## Thay đổi
+- Key mới `AUTO_PUSH=true|false` (mặc định `true`). `false`: xong task / module / app không push (kể cả nhánh demo), hook chặn `git push`, `pool.py claim` từ chối.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Không muốn push: thêm `AUTO_PUSH=false` vào `.claude/agent-team.config` (hoặc `.claude/agent-team.local.config` nếu chỉ máy bạn).
+
 # Release notes - 30/11/2026 (v0.50.0 - lệnh DB chạy thẳng trong worktree)
 
 ## Thay đổi

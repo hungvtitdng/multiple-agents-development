@@ -1223,5 +1223,49 @@ for c in dbc:
     check(*c)
 total += len(dbc)
 
+ap = make_repo()
+sh(ap, "git", "switch", "-q", "-c", "task/t1")
+os.makedirs(os.path.join(ap, ".claude"))
+
+
+def push_err(val):
+    open(os.path.join(ap, ".claude/agent-team.config"), "w").write(f"AUTO_PUSH={val}\n")
+    data = {"tool_name": "Bash", "tool_input": {"command": "git push -u origin task/t1"}, "cwd": ap, "session_id": "s1"}
+    r = subprocess.run([sys.executable, GUARD], input=json.dumps(data), capture_output=True, text=True)
+    return r.returncode, r.stderr
+
+
+c_, e_ = push_err("false")
+c2_, e2_ = push_err("true")
+for desc, ok in [("AUTO_PUSH=false: chặn git push", c_ == 2 and "AUTO_PUSH" in e_),
+                 ("AUTO_PUSH=true: không chặn vì AUTO_PUSH", "AUTO_PUSH" not in e2_)]:
+    total += 1
+    fail += 0 if ok else 1
+    print(f"{'PASS' if ok else 'FAIL'}  {desc}")
+
+fo = tempfile.mkdtemp()
+sh(fo, "git", "init", "-q", "--bare")
+fr = make_repo()
+sh(fr, "git", "remote", "add", "origin", fo)
+sh(fr, "git", "push", "-q", "origin", "develop")
+for br in ("task/a", "task/b"):
+    sh(fr, "git", "switch", "-q", "-c", br, "develop")
+    open(os.path.join(fr, br.replace("/", "_")), "w").write("x\n")
+    sh(fr, "git", "add", "."), sh(fr, "git", "commit", "-qm", f"[team] {br}: x")
+    sh(fr, "git", "push", "-q", "origin", br)
+sh(fr, "git", "push", "-q", "origin", "task/b:develop")
+sh(fr, "git", "fetch", "-q", "origin")
+sh(fr, "git", "switch", "-q", "task/a")
+fl = [
+    ("force-with-lease branch task chưa merge: được", {"command": "git push --force-with-lease origin task/a"}, OK),
+    ("force-with-lease sang branch khác: chặn", {"command": "git push --force-with-lease origin task/b"}, B),
+    ("--force: vẫn chặn", {"command": "git push --force origin task/a"}, B),
+]
+for desc, ti, exp in fl:
+    check(desc, "Bash", ti, None, fr, exp)
+sh(fr, "git", "switch", "-q", "task/b")
+check("force-with-lease branch đã merge vào develop: chặn", "Bash", {"command": "git push --force-with-lease origin task/b"}, None, fr, B)
+total += len(fl) + 1
+
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

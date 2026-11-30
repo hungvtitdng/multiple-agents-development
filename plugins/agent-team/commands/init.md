@@ -39,6 +39,7 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
    | `TEST_MODE` | full / mvp | mvp: E2E để cuối, ra bản dùng thử nhanh | app mới cần demo sớm: mvp |
    | `CLONE_MODE` | container / schema | schema: 1 container DB + 1 container app cho mọi task | chạy song song nhiều: schema |
    | `PUSH` | 0 / 1 | có tự push branch task không | |
+   | `AUTO_PUSH` | true / false | false: xong task / module / app không push, hook chặn `git push` | mặc định: true |
 4. **Copy vào project**:
    - `scripts/agent-db.sh` → `.claude/agent-team/agent-db.sh` (chmod +x)
    - `templates/TASK.md`, `POST.md`, `SUMMARY.md`, `CONTEXT.md`, `MOCKS.md` → `.claude/agent-team/templates/`

@@ -418,7 +418,7 @@ def task_cells(root, r, design, now):
     if st == "MERGE_WAIT":
         return ["✅"] * 4 + ["⏳", "⏳"], "🔀 Chờ merge"
     if st == "MERGING":
-        t0 = mtime(os.path.join(root, ".git", "MERGE_HEAD"))  # git tạo lúc merge --no-commit
+        t0 = mtime(os.path.join(root, ".agent-team", "merging"))
         el = clock(now - t0) if t0 else ""
         warn = " ⚠" if t0 and now - t0 > int(cfg(root, "MERGE_WARN_MINUTES", "20") or 20) * 60 else ""
         return ["✅"] * 4 + [f"🧪 ▶ {el}".strip(), "⏳"], f"🧪 Integration test {el}{warn}".strip()

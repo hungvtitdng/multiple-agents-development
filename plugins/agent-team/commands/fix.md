@@ -1,5 +1,5 @@
 ---
-description: Sửa bug của task đã làm xong nhưng CHƯA merge vào nhánh gốc - đứng ở branch của task, sửa ngay trên branch đó (không task mới, không branch mới), test lại, review phần diff mới, push lại.
+description: Sửa bug của task đã làm xong - chưa merge thì sửa trên branch của task (squash 1 commit, push --force-with-lease), đã merge thì tạo branch mới <branch>-fix<n>; test lại, review phần diff mới, push.
 argument-hint: "<mô tả bug: bước tái hiện, kết quả thấy, kết quả mong đợi>"
 model: opus
 ---
@@ -13,7 +13,7 @@ Cách làm việc, cách gọi agent, board, quyền sửa file, git: theo `task
 2. `git branch --show-current`. Đang ở `main` / `master` / `develop` / nhánh gốc → dừng, báo user: `git switch <branch của task>` rồi chạy lại.
 3. Task-id = tên branch bỏ tiền tố (`task/<task-id>`, branch cũ `agent/<task-id>`); không khớp thư mục nào trong `docs/agent-tasks/` thì tìm TASK.md có dòng `Branch` = branch hiện tại. Không tìm ra → dừng, hỏi user task-id.
 4. `git status --short` có thay đổi chưa commit → dừng, báo user.
-5. Branch đã merge vào nhánh gốc (`git branch --merged origin/<nhánh gốc>` có branch này) → dừng, báo user dùng `/agent-team:task "fix: ..."` (task mới).
+5. Branch đã merge vào nhánh gốc (`git branch --merged origin/<nhánh gốc>` có branch này) → không force push được: tạo branch mới `<branch cũ>-fix<n>` từ `origin/<nhánh gốc>` (`git switch -c`), làm fix trên branch đó (task-id, TASK.md giữ nguyên), push branch mới.
 6. `$ARGUMENTS` trống hoặc không đủ để tái hiện → hỏi user 1 lần: bước tái hiện, kết quả thấy, kết quả mong đợi.
 
 ## 2. Mở lại task
@@ -50,9 +50,9 @@ Ghi kết luận vào TASK.md dưới dòng `FIX-<n>`. Dev chỉ sửa khi có `
 | S3 | Dev sửa **nguyên nhân gốc** + mọi chỗ cùng lỗi ở ý 2 nằm trong vùng của task. Chỗ cùng lỗi ngoài vùng task: không sửa, ghi vào báo cáo cho user. `agent-db.sh up <task-id>` lại nếu DB riêng của task đã bị `down`. |
 | S4 | `test-executor`: thêm **1 test bắt đúng bug này** (fail trên code cũ, pass trên code mới) + test cho case mới của test-designer (nếu có), chạy lại test của task. Bug ở giao diện: chạy lại E2E của màn đó. Ghi `test-report.md`, điền `- Kết quả test:`. |
 | S5 | `code-reviewer` + `security` review **chỉ diff của lần fix** (`git diff HEAD` + `git status --short`: lần fix chưa commit tới khi review xong), kiểm cả: đã sửa gốc chưa hay vá triệu chứng, chỗ cùng lỗi đã sửa hết chưa. code-reviewer đối chiếu thêm với hướng sửa architect đã duyệt (ghi trong TASK.md). Không challenger. |
-| S6 | **Xét lại KB cho lần fix** (không dùng lại kết luận của lần làm trước): fix đổi hành vi / API / DB / quyền / luật nghiệp vụ, hoặc nguyên nhân là KB sai / thiếu → chủ KB cập nhật đúng file (`task.md` mục 8), TASK.md mục 12 thêm dòng `FIX-<n>: <file KB đã sửa>`; chỉ sửa code cho đúng KB đang có → mục 12 ghi `FIX-<n>: KHÔNG CẦN - <lý do>`. Dòng `FIX-<n> (OPEN)` thành `FIX-<n> (FIXED)`, **bạn (Lead) viết bài học** (mục 5), `agent-db.sh down`, push lại **cùng branch**. |
+| S6 | **Xét lại KB cho lần fix** (không dùng lại kết luận của lần làm trước): fix đổi hành vi / API / DB / quyền / luật nghiệp vụ, hoặc nguyên nhân là KB sai / thiếu → chủ KB cập nhật đúng file (`task.md` mục 8), TASK.md mục 12 thêm dòng `FIX-<n>: <file KB đã sửa>`; chỉ sửa code cho đúng KB đang có → mục 12 ghi `FIX-<n>: KHÔNG CẦN - <lý do>`. Dòng `FIX-<n> (OPEN)` thành `FIX-<n> (FIXED)`, **bạn (Lead) viết bài học** (mục 5), `agent-db.sh down`, push lại **cùng branch** bằng `git push --force-with-lease` (commit đã squash về 1). |
 
-Commit **1 lần** ở S6: `pool.py commit <task-id> all "fix <mô tả ngắn>"` → `[team] <task-id>: fix ...`.
+Commit **1 lần** ở S6: `pool.py commit <task-id> all "fix <mô tả ngắn>"` → squash vào commit sẵn có của task (giữ message gốc), branch luôn 1 commit.
 
 ## 5. Bài học (bắt buộc, `- Bài học: YES`)
 **Lead viết** vào `LESSONS_PATH` (theo `task.md` mục 11), lấy từ 3 ý của dev + lớp thủng. Bug user tìm ra sau khi team báo xong = lưới của team thủng, luôn có bài học. Mỗi bài đủ 4 dòng:

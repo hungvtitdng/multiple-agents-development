@@ -319,6 +319,19 @@ def check_commit_msg(args):
 LEAD_GIT = {"commit", "push", "merge", "rebase", "cherry-pick", "revert", "am", "pull", "tag", "worktree"}
 
 
+def check_force_lease(cwd, hook_cwd, branch, args):
+    refs = [x for x in args if not x.startswith("-")][1:]
+    if any(x.split(":")[-1].replace("refs/heads/", "") not in (branch, "HEAD") for x in refs):
+        block("--force-with-lease chỉ cho branch đang đứng")
+    root = find_root(cwd) or find_root(hook_cwd)
+    bases = {cfg_value(root, "BASE_BRANCH", "develop") if root else "develop", "develop", "master", "main"}
+    if git(cwd, "rev-parse", "--verify", "-q", f"origin/{branch}")[0]:
+        return
+    for b in bases:
+        if not git(cwd, "rev-parse", "--verify", "-q", f"origin/{b}")[0] and not git(cwd, "merge-base", "--is-ancestor", f"origin/{branch}", f"origin/{b}")[0]:
+            block(f"'{branch}' đã merge vào '{b}': không force push, tạo branch mới để fix")
+
+
 def check_git(cmd, cwd, role=None):
     hook_cwd = cwd
     cur = cwd
@@ -334,8 +347,13 @@ def check_git(cmd, cwd, role=None):
         _, branch = git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
 
         if sub == "push":
-            if any(a in ("-f", "--force", "--force-with-lease", "--mirror", "-d", "--delete") or a.startswith("--force") or a.startswith("+") for a in args):
-                block("không force push / xoá branch remote")
+            root = find_root(cwd) or find_root(hook_cwd)
+            if root and cfg_value(root, "AUTO_PUSH", "true").lower() == "false":
+                block("AUTO_PUSH=false trong config: không push, branch giữ ở máy (user tự push)")
+            if any(a in ("-f", "--force", "--mirror", "-d", "--delete") or a.startswith("+") for a in args):
+                block("không force push / xoá branch remote (chỉ cho `--force-with-lease` trên branch task chưa merge)")
+            if any(a.startswith("--force-with-lease") for a in args):
+                check_force_lease(cwd, hook_cwd, branch, args)
             for a in args:
                 target = a.split(":")[-1].replace("refs/heads/", "")
                 if PROTECTED_RE.match(target):

@@ -11,8 +11,8 @@ Lead:
   fill            mở worktree cho task READY tới đủ MAX_PARALLEL (in việc Lead làm tiếp)
   set <M-n/T-k> <RUNNING|GAP|FIX|BLOCKED|MERGE_WAIT> [--note ".."]
   commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   agent xong: add file vùng của role + commit `[role] task-id: mô tả`, 1 dòng kết quả
-  merge-begin <M-n/T-k>    merge --no-commit vào branch phiên; conflict → --abort, FIX
-  merge-end <M-n/T-k> pass|fail [--note ".."]   pass: commit + xoá worktree + DONE; fail: --abort, FIX
+  merge-begin <M-n/T-k>    rebase branch task lên branch phiên, squash 1 commit, merge --ff-only; conflict → --abort, FIX
+  merge-end <M-n/T-k> pass|fail [--note ".."]   pass: xoá worktree + DONE; fail: lùi commit, FIX
   wait [--interval 30] [--max 540]   exit 0 có việc (kể cả develop có commit mới) · 3 agent treo · 4 hết giờ chờ
 Nền dữ liệu:
   schema          bảng trong SCHEMA_DOC (mặc định docs/database/schema.md, mục `## Bảng`) đã có migration chưa
@@ -95,6 +95,34 @@ def connect(root):
 def git(root, *args):
     r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
     return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def squash_task(wdir, base, task_id):
+    _, mb = git(wdir, "merge-base", "HEAD", base)
+    code, shas = git(wdir, "rev-list", "--reverse", f"{mb}..HEAD")
+    shas = shas.split() if not code else []
+    if len(shas) <= 1:
+        return ""
+    _, subjects = git(wdir, "log", "--format=%s", f"{mb}..HEAD")
+    if any(f"] {task_id}:" not in x for x in subjects.splitlines()):
+        return f"không squash: {mb[:7]}..HEAD có commit của task khác"
+    _, rows = git(wdir, "log", "--reverse", "--format=%H %s", f"{mb}..HEAD")
+    team = [x.split(" ", 1)[0] for x in rows.splitlines() if x.split(" ", 1)[-1].startswith("[team] ")]
+    keep = team[0] if team else shas[-1]
+    if not git(wdir, "diff", "--quiet", mb, "HEAD")[0]:
+        die("task không còn thay đổi nào so với branch gốc: không squash")
+    git(wdir, "reset", "--soft", mb)
+    code, out = git(wdir, "commit", "-q", "-C", keep)
+    if code:
+        die(f"squash lỗi: {out[-300:]}")
+    return f"squash {len(shas)} commit → 1"
+
+
+def task_base(root, wdir):
+    if wdir != root:
+        return git(root, "rev-parse", "HEAD")[1]
+    b = cfg(root, "BASE_BRANCH", "develop")
+    return f"origin/{b}" if not git(root, "rev-parse", "--verify", "-q", f"origin/{b}")[0] else b
 
 
 def row(db, label):
@@ -618,16 +646,29 @@ def cmd_merge_begin(db, root, a):
     dirty = [l for l in out.splitlines() if l and l != ".claude/agent-team.config"]  # đổi MAX_PARALLEL không chặn merge
     if dirty:
         die("thư mục chính còn thay đổi chưa commit: " + ", ".join(dirty[:5]) + ". Commit trước khi merge")
-    code, out = git(root, "merge", "--no-ff", "--no-commit", r["branch"])
+    wt = os.path.join(root, r["worktree"]) if r["worktree"] else ""
+    if not wt or not os.path.isdir(wt):
+        die(f"{a.label} không còn worktree: không rebase được")
+    if git(wt, "status", "--porcelain", "--untracked-files=no")[1]:
+        die(f"worktree {r['worktree']} còn thay đổi chưa commit: pool.py commit trước")
+    _, head = git(root, "rev-parse", "HEAD")
+    sq = squash_task(wt, head, r["task_id"])
+    code, out = git(wt, "rebase", head)
     if code:
-        _, files = git(root, "diff", "--name-only", "--diff-filter=U")
-        git(root, "merge", "--abort")
+        _, files = git(wt, "diff", "--name-only", "--diff-filter=U")
+        git(wt, "rebase", "--abort")
         db.execute("UPDATE pool SET state='FIX', note=? WHERE label=?", (f"conflict: {files.replace(chr(10), ', ')[:200]}", a.label))
         db.commit()
-        print(f"✗ CONFLICT {a.label}: {files or out[:200]}\nĐã --abort. Task về FIX: dev rebase branch task lên branch phiên rồi sửa trong worktree.")
+        print(f"✗ CONFLICT {a.label}: {files or out[:200]}\nĐã --abort. Task về FIX: dev chạy `git rebase {head[:9]}` trong worktree, sửa conflict, `git rebase --continue`, rồi MERGE_WAIT lại.")
         sys.exit(2)
+    if git(wt, "rev-list", "--count", f"{head}..HEAD")[1] != "1":
+        die(f"{r['branch']} phải có đúng 1 commit trên branch phiên sau rebase")
+    code, out = git(root, "merge", "--ff-only", r["branch"])
+    if code:
+        die(f"merge --ff-only lỗi: {out[:300]}")
     db.execute("UPDATE pool SET state='MERGING' WHERE label=?", (a.label,))
     db.commit()
+    open(os.path.join(root, ".agent-team", "merging"), "w").close()
     if r["module"].startswith("M-SKEL"):
         cmd_merge_end(db, root, argparse.Namespace(label=a.label, result="pass", note=None))
         return
@@ -636,7 +677,7 @@ def cmd_merge_begin(db, root, a):
         "TEST_CMD + E2E toàn bộ (agent-db.sh e2e)" if r["module"] == "M-E2E"
         else "TEST_CMD (TEST_MODE=mvp: E2E để M-E2E)" if cfg(root, "TEST_MODE", "").lower() == "mvp"
         else f"TEST_CMD + E2E của module (agent-db.sh e2e <task> --grep {tag} + spec đã sửa); toàn bộ E2E chỉ ở M-E2E")
-    print(f"Đã merge (chưa commit) {a.label}. Chạy integration test: {it}\nRồi: pool.py merge-end {a.label} pass|fail")
+    print(f"Đã rebase + merge {a.label} (1 commit{', ' + sq if sq else ''}). Chạy integration test: {it}\nRồi: pool.py merge-end {a.label} pass|fail")
 
 
 def maybe_module_done(db, root, mod):
@@ -685,15 +726,18 @@ def cmd_merge_end(db, root, a):
     r = row(db, a.label)
     if r["state"] != "MERGING":
         die(f"{a.label} không ở MERGING")
+    try:
+        os.remove(os.path.join(root, ".agent-team", "merging"))
+    except OSError:
+        pass
     if a.result == "fail":
-        git(root, "merge", "--abort")
+        if git(root, "rev-parse", "HEAD")[1] != git(root, "rev-parse", r["branch"])[1]:
+            die(f"HEAD không còn là commit của {a.label}: không tự lùi, kiểm tra tay")
+        git(root, "reset", "--keep", "HEAD~1")
         db.execute("UPDATE pool SET state='FIX', note=? WHERE label=?", (f"IT fail: {a.note or ''}"[:200], a.label))
         db.commit()
-        print(f"✗ {a.label}: integration test FAIL → đã --abort, task về FIX (dev sửa trong worktree, merge lại)")
+        print(f"✗ {a.label}: integration test FAIL → đã lùi commit, task về FIX (dev sửa trong worktree, merge lại)")
         return
-    code, out = git(root, "commit", "-m", f"[lead] {r['task_id']}: merge {a.label} {r['title']}"[:120])
-    if code:
-        die(f"commit merge lỗi: {out[:300]}")
     killed = cleanup_task(root, r)
     if r["worktree"]:
         git(root, "worktree", "remove", "--force", os.path.join(root, r["worktree"]))
@@ -756,7 +800,8 @@ def cmd_commit(db, root, a):
         code, err = git(wdir, "commit", "-q", "-m", f"[{'team' if role == 'all' else role}] {r['task_id'] if r else a.task}: {msg}", "--", *take)
         if code:
             die(f"commit lỗi: {err[-300:]}")
-        done = f"{len(take)} file · {git(wdir, 'rev-parse', '--short', 'HEAD')[1]}"
+        sq = squash_task(wdir, task_base(root, wdir), r["task_id"] if r else a.task)
+        done = f"{len(take)} file · {git(wdir, 'rev-parse', '--short', 'HEAD')[1]}" + (f" · {sq}" if sq else "")
     print(f"[{role}] {a.task}: {done}"
           + (f" · còn {len(left)} file vùng role khác / .claude chưa commit: {', '.join(left[:5])}" if left else "")
           + (f" · BỎ QUA file nhạy cảm: {', '.join(secret[:5])}" if secret else ""))
@@ -1047,8 +1092,8 @@ def cmd_claim(db, root, a):
         die(f"máy này còn {busy} task chưa merge (pool.py status): xong module đang làm (PR) rồi mới nhận module khác")
     if not me:
         die("chưa có DEV_ID trong .claude/agent-team.local.config (tên viết tắt của bạn)")
-    if not has_remote(root) or cfg(root, "PUSH", "1") == "0":
-        die("nhận module theo team cần remote + PUSH=1 (người khác thấy branch đã nhận). Làm một mình: APP_BUILD=auto")
+    if not has_remote(root) or cfg(root, "PUSH", "1") == "0" or cfg(root, "AUTO_PUSH", "true").lower() == "false":
+        die("nhận module theo team cần remote + PUSH=1 + AUTO_PUSH=true (người khác thấy branch đã nhận). Làm một mình: APP_BUILD=auto")
     code, out = git(root, "diff", "--name-only", "HEAD")
     dirty = [l for l in out.splitlines() if l and l != ".claude/agent-team.config"]
     if dirty:
