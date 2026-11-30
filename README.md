@@ -82,12 +82,13 @@ Viết lại hệ thống cũ ───────────▶ C
 └── release-notes.md
 ```
 
-## Đội hình (12 agent)
+## Đội hình (13 agent)
 
 | Nhóm | Role | Model |
 |---|---|---|
 | **Debate** | Lead, business-analyst, solution-architect (Architect), test-designer | opus |
 | Chuẩn bị | scout | sonnet |
+| Chuẩn bị (chỉ khi có R-n) | researcher: WebSearch / WebFetch trả lời câu hỏi cần dữ kiện ngoài repo, ghi `docs/research/` có nguồn + độ chắc chắn | sonnet |
 | Làm | backend-dev, frontend-dev, test-executor | sonnet |
 | Kiểm | code-reviewer | sonnet |
 | Kiểm (mù ticket, VỪA/LỚN, ở S5) | challenger: chỉ nhận yêu cầu gốc + diff, tự dựng lại yêu cầu, chấm met / not met / can't tell; task có UI thì tự chạy lại E2E, xem ảnh, chấm 4 điểm chất lượng (mọi điểm ≥ 4 mới qua S6). Hook chặn nó đọc `docs/` (trừ ảnh `docs/testing/evidence/`) | sonnet |

@@ -69,6 +69,7 @@ Làm đúng playbook dưới đây. **Không hỏi lại user**, team tự bàn 
 | business-analyst, test-designer | sonnet | opus | opus |
 | technical-architect (chỉ LỚN) | sonnet | opus | opus |
 | scout | haiku | sonnet | sonnet |
+| researcher (chỉ khi có R-n) | haiku | sonnet | sonnet |
 | ui-designer (chỉ task có UI) | sonnet | sonnet | opus |
 | backend-dev, frontend-dev | sonnet | sonnet | sonnet (LỚN: opus) |
 | test-executor | sonnet | sonnet | sonnet |
@@ -104,6 +105,7 @@ $B export  <task-id>                         # → docs/agent-tasks/<task-id>/bo
 
 ## 4. S1-S2: Scout + Debate (VỪA/LỚN)
 1. **Scout** (sonnet): đọc KB + repo một lần → `CONTEXT.md` ≤ 1 trang. Mọi agent sau đọc file này.
+1b. **Research (chỉ khi cần, skill `agent-team:research` mục "Khi nào cần R-n"):** câu hỏi cần dữ kiện ngoài repo (thư viện mới, version, API bên thứ 3, giá, policy) → bạn ghi `R-n: <câu hỏi đóng>` vào TASK.md mục 2, gọi `researcher` song song, **mỗi R-n 1 agent**, trước lượt 1 (thấy ngay từ yêu cầu) hoặc giữa các lượt (role post `R-n?` trên board). Kết quả ở `docs/research/<task-id>-R-<n>.md`; mọi role dẫn file đó làm bằng chứng khi trả lời WHY. Độ chắc chắn `Chưa rõ` mà ảnh hưởng phương án → ghi `Assumption`. Không có R-n thì bỏ bước này.
 2. **Lượt 1 ĐỀ XUẤT (song song)**, `$B open <task-id> S2 1 --roles solution-architect,business-analyst`:
    - `solution-architect` → 2-3 phương án A/B/C + API contract (LỚN: thêm `technical-architect`) + `docs/agent-tasks/<task-id>/design/sequence.md` (Mermaid).
    - `business-analyst` → AC (Given/When/Then, `AC-n`), điểm mơ hồ + cách chọn (không hỏi user) + `docs/agent-tasks/<task-id>/design/workflow.md` (workflow nghiệp vụ) và `state.md` (khi task đổi trạng thái dữ liệu).
@@ -123,7 +125,7 @@ $B export  <task-id>                         # → docs/agent-tasks/<task-id>/bo
    - **Hoặc gộp:** lấy ý mạnh nhất từng phương án thành giải pháp mới; ghi ý nào từ phương án nào, ai đề xuất, vì sao lấy/bỏ. Architect kiểm tính nhất quán.
    - TASK.md mục 3: mỗi phương án ghi `- Mô tả / Ưu / Nhược / Rủi ro / Kết luận` (Chọn / Gộp / Loại + lý do). Mục 2: mỗi giả định đủ cột (phương án khác, ưu, nhược, ảnh hưởng nếu sai, mức ảnh hưởng).
    - Ghi `- Phương án chốt:`, tổng hợp ý kiến **từng role** (kể cả ý thiểu số bị bác + lý do) và bảng WHY (`$B whys <task-id>`) vào TASK.md mục 7b.
-7b. **Package mới:** phương án chốt thêm package / thư viện → chép bảng so sánh của Architect vào TASK.md mục 15, ghi `- Package mới: YES`; không thêm → `- Package mới: KHÔNG`. Dev xin gói giữa chừng (GAP) → Architect so sánh, bạn chốt, điền mục 15 rồi dev mới cài. Security xem CVE của gói được chọn ở bước duyệt nhanh.
+7b. **Package mới:** phương án chốt thêm package / thư viện → chép bảng so sánh (file research R-n của `researcher`, Architect kiểm) vào TASK.md mục 15, ghi `- Package mới: YES`; không thêm → `- Package mới: KHÔNG`. Dev xin gói giữa chừng (GAP) → Architect so sánh, bạn chốt, điền mục 15 rồi dev mới cài. Security xem CVE của gói được chọn ở bước duyệt nhanh.
 8. **Security duyệt nhanh** phương án đã chốt (kể cả giải pháp gộp), ≤ 15 dòng. `REJECTED` → Architect sửa (lượt 3) rồi duyệt lại. Security post kết quả lên board (lượt S2 đang mở), rồi bạn ghi `- Security duyệt solution: APPROVED` trong TASK.md.
 9. Test Design (opus) bắt đầu viết `docs/testing/cases/<task-id>.md` (có thể song song với S3).
 10. Ghi TASK.md `- Workflow: YES` (có `design/workflow.md`) và `- UI mockup: YES` (có mockup) hoặc `N/A` (task không có luồng nghiệp vụ mới / không có UI). `echo S3 > .agent-team/stage`. Hook kiểm TASK.md (`Loại`, `Phương án chốt`, `Security duyệt solution`, `Workflow`, `UI mockup`, file trong `design/` có thật) **và board không còn WHY chưa thống nhất**. Thiếu gì hook nói thiếu đó.
@@ -244,6 +246,7 @@ Dev/test-executor thiếu thông tin thì dừng đúng phần đó và trả **
 | Kiến trúc, `engineering/`, `decisions/`, `integrations/` | solution-architect, technical-architect |
 | `api/`, `database/` | architect, backend-dev |
 | `security/` | security |
+| `research/` | researcher |
 | `design/workflow.md`, `state.md` · `design/sequence.md` · `design/mockup-*.html` | business-analyst · solution/technical-architect · ui-designer |
 | TASK.md, board, `docs/` còn lại | chỉ Lead (Scout ghi `CONTEXT.md`) |
 Lỗi thuộc sản phẩm của người khác → ghi vào kết quả giao lại cho đúng chủ, không sửa hộ.

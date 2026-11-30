@@ -1,3 +1,13 @@
+# Release notes - 30/11/2026 (v0.49.0 - agent researcher)
+
+## Thay đổi
+- **Agent mới `researcher`** + skill `agent-team:research`: trả lời câu hỏi `R-n` cần dữ kiện ngoài repo (thư viện, version, API bên thứ 3, giá, policy) bằng WebSearch / WebFetch, ghi `docs/research/<task-id>-R-<n>.md` (nguồn URL, ngày kiểm, độ chắc chắn). Chọn package / dịch vụ: so sánh 2-4 lựa chọn, ưu / nhược / đánh đổi từng cái, đề xuất 1 cái.
+- `/agent-team:task` mục 4 bước 1b: Lead ghi R-n, gọi researcher song song (mỗi R-n 1 agent), chỉ khi cần. `/agent-team:app` A2 và `/agent-team:module` A2 research trước khi chốt stack / tích hợp ngoài.
+- Hook: chỉ `researcher` ghi được `docs/research/`; researcher chỉ đọc ở mọi chỗ khác.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 29/11/2026 (v0.48.4 - panel trên Claude Desktop)
 
 ## Thay đổi

@@ -13,7 +13,7 @@ import time
 PROTECTED_RE = re.compile(r"^(main|master|develop|([^/]+-)?(production|staging))$")
 READONLY_ROLES = {
     "business-analyst", "solution-architect", "technical-architect",
-    "test-designer", "code-reviewer", "security", "scout", "challenger", "ui-designer",
+    "test-designer", "code-reviewer", "security", "scout", "challenger", "ui-designer", "researcher",
 }
 # File thiết kế của task: docs/agent-tasks/<task-id>/design/<file> -> role được ghi
 DESIGN_OWNERS = [
@@ -38,6 +38,7 @@ KB_OWNERS = [
     ("docs/functions/", _ARCH | {"backend-dev", "frontend-dev"}),  # chỉ mục hàm: dev sửa trong cùng commit
     ("docs/testing/", {"test-designer", "test-executor"}),
     ("docs/security/", {"security"}),
+    ("docs/research/", {"researcher"}),
     # App Mode: tài liệu sản phẩm (APP, brief, intake, questions còn lại = chỉ Lead)
     ("docs/product/design/", {"ui-designer"}), ("docs/product/screens.md", {"ui-designer"}),
     ("docs/product/problem.md", _BA), ("docs/product/coverage.md", _BA), ("docs/product/defaults.md", _BA),

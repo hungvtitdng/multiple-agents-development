@@ -117,6 +117,7 @@ Debate theo `task.md` mục 4 (board, WHY, chấm điểm, Security duyệt), đ
 - `solution-architect` (+ `technical-architect`): 2-3 hướng kiến trúc + stack, ghi `docs/tech-stack.md`, `docs/architecture.md`, `docs/decisions/` (skill `decision-record`). Stack là việc kỹ thuật: ghi Q-n `DEV` với stack đề xuất, dev chốt ở mục B form lượt 1, không hỏi owner.
 - **Đọc `docs/engineering/` trước khi viết `architecture.md` / `database/schema.md`:** tên lớp, nơi đặt logic, cách kiểm quyền phải theo quy chuẩn đã chốt. Quy chuẩn chưa có → đề xuất quy chuẩn trước, kiến trúc viết theo đề xuất đó (cùng Q-n `DEV`), không viết kiến trúc rồi mới đặt quy chuẩn.
 - BA, Test Design, Security hỏi WHY như thường.
+- **Research trước khi chốt stack / dịch vụ ngoài:** mỗi lựa chọn phụ thuộc dữ kiện ngoài (thư viện, version, dịch vụ thanh toán / mail / storage, giá, policy) → R-n, gọi `researcher` song song theo `task.md` mục 4 bước 1b. ADR dẫn link `docs/research/`.
 - **Team tự làm rõ trước:** mọi điểm mơ hồ từ A1 đem ra debate. Team tự chốt được (kỹ thuật, UX, mức THẤP) → ghi quyết định, không hỏi client. Chỉ điều client phải quyết (tiền, quyền, quy tắc cốt lõi) mới thành Q-n `OWNER`, với đề xuất đã qua debate.
 - TASK.md: `- Phương án chốt:`, `- Security duyệt solution: APPROVED`.
 
