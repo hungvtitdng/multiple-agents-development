@@ -412,19 +412,19 @@ export const register: Register = on => {
     )
 
     const block = (color: string, name: string, status: string, label: string, value: string, fill: number | null, body: (JSX.Element | false)[]) => (
-      <Box flexDirection="column" borderStyle="round" borderColor={color} paddingX={1}>
+      <Box flexDirection="column" borderStyle="round" borderColor={color} paddingX={1} overflow="hidden">
         <Box flexDirection="row" justifyContent="space-between">
-          <Box flexDirection="row">
+          <Box flexDirection="row" flexShrink={1} overflow="hidden">
             <Text bold color={color}>
               {name}
             </Text>
-            <Text bold color={color}>
+            <Text bold color={color} wrap="truncate-end">
               {' · '}
               {status}
             </Text>
           </Box>
-          <Box flexDirection="row">
-            <Text dimColor>{label} </Text>
+          <Box flexDirection="row" flexShrink={0}>
+            <Text dimColor> {label} </Text>
             <Text color={color}>{value}</Text>
           </Box>
         </Box>
@@ -434,7 +434,7 @@ export const register: Register = on => {
     )
 
     return (
-      <Box flexDirection="column">
+      <Box flexDirection="column" overflow="hidden">
         <Box flexDirection="column" alignItems="center">
           <Box flexDirection="row">
             <Text bold>AGENT TEAM · </Text>
@@ -499,14 +499,16 @@ export const register: Register = on => {
               }),
             ),
           v.lead.since > 0 && (
-            <Box flexDirection="row" justifyContent="space-between">
-              <Box flexDirection="row" flexShrink={1}>
+            <Box flexDirection="row" justifyContent="space-between" overflow="hidden">
+              <Box flexDirection="row" flexShrink={1} overflow="hidden">
                 <Text dimColor>{'now'.padEnd(FIELD_WIDTH)}</Text>
                 <Text color="claude" wrap="truncate-end">
                   {v.lead.tool || 'thinking'}
                 </Text>
               </Box>
-              <Text dimColor> {v.lead.calls} tools</Text>
+              <Box flexShrink={0}>
+                <Text dimColor> {v.lead.calls} tools</Text>
+              </Box>
             </Box>
           ),
         ])}

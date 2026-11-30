@@ -1,6 +1,7 @@
-# Release notes - 29/11/2026 (v0.48.3 - panel trên Claude Desktop)
+# Release notes - 29/11/2026 (v0.48.4 - panel trên Claude Desktop)
 
 ## Thay đổi
+- Panel: chữ dài (lệnh đang chạy, kết quả agent, log, tên task ở tiêu đề khối) bị cắt trong khung, không tràn ra ngoài viền; số "n tools" và số bên phải tiêu đề khối không bị rớt dòng (terminal + Claude Desktop).
 - Panel: phần đậm và phần mảnh của thanh tiến độ nằm cùng một đường giữa trên Claude Desktop.
 - Panel: chấm tròn đầu thanh tiến độ không còn bị cắt một nửa trên Claude Desktop.
 
