@@ -634,6 +634,51 @@ def progress_list(root):
     return progress_table(root)
 
 
+def agent_rows(root, task):
+    try:
+        db = sqlite3.connect(f"file:{os.path.join(root, '.agent-team', 'board.db')}?mode=ro", uri=True, timeout=2)
+        db.row_factory = sqlite3.Row
+        rows = db.execute("SELECT * FROM agent_runs WHERE task=? ORDER BY started_at", (task,)).fetchall()
+        db.close()
+    except sqlite3.Error:
+        return []
+    keys = ("role", "run", "state", "started_at", "last_seen", "last_tool", "step", "eta_min", "hung", "retries")
+    return [{k: r[k] for k in keys if k in r.keys()} for r in rows]
+
+
+def task_obj(root):
+    st = state(root)
+    if not st or not st[1]:
+        return None
+    stage, task, text, steps, src = st
+    name, lo, hi = STAGES[stage]
+    done = sum(1 for x in steps if x[1] in ("done", "skip"))
+    return {"task": task, "stage": stage, "stage_name": src or name,
+            "percent": lo + (hi - lo) * done // len(steps) if steps else lo,
+            "gate_missing": [k for k in gate_for(stage, text) if not field(text, k)],
+            "steps": [{"n": i, "title": x[0], "state": x[1], "role": x[2]} for i, x in enumerate(steps, 1)],
+            "agents": agent_rows(root, task)}
+
+
+def pool_rows(root):
+    try:
+        db = sqlite3.connect(f"file:{os.path.join(root, '.agent-team', 'board.db')}?mode=ro", uri=True, timeout=2)
+        db.row_factory = sqlite3.Row
+        rows = [dict(r) for r in db.execute("SELECT * FROM pool ORDER BY ord")]
+        db.close()
+    except sqlite3.Error:
+        return []
+    for r in rows:
+        wt = os.path.join(root, r["worktree"]) if r["worktree"] else ""
+        r["detail"] = task_obj(wt) if wt and os.path.isdir(wt) else None
+    return rows
+
+
+def progress_json(root):
+    return {"schema": 1, "generated_at": int(time.time()), "current": task_obj(root), "pool": pool_rows(root),
+            "side": [x for x in (task_obj(d) for d in side_dirs(root)) if x]}
+
+
 def side_dirs(root):
     return sorted(os.path.dirname(os.path.dirname(f)) for f in glob.glob(os.path.join(root, cfg(root, "WORKTREE_DIR", ".worktrees"), "*", ".agent-team", "side")))
 
@@ -656,11 +701,15 @@ def write_md(root):
 
 def main():
     lst = "--list" in sys.argv[1:]
-    root = find_root(os.getcwd() if lst else start_dir())
+    as_json = "--json" in sys.argv[1:]
+    root = find_root(os.getcwd() if lst or as_json else start_dir())
     side = read(os.path.join(root, ".agent-team", "side")).strip() if root else ""
     while root and not side and find_root(os.path.dirname(root)):
         root = find_root(os.path.dirname(root))
     if not root:
+        return
+    if as_json:
+        print(json.dumps(progress_json(root), ensure_ascii=False, indent=2))
         return
     if lst:
         print(progress_list(root))

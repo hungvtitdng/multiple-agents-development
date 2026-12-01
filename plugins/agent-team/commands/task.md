@@ -48,6 +48,8 @@ Làm đúng playbook dưới đây. **Không hỏi lại user**, team tự bàn 
      exit 3 CÓ TREO   → agent im quá HANG_MINUTES (lệnh có `timeout N` thì theo N):
                         TaskStop agent đó → gọi lại đúng agent đó, kèm lý do trong output
                         ("lần trước kẹt ở docker compose up: dùng up -d") → wait tiếp
+                        Tối đa 2 lần gọi lại / agent / lượt: lần 3 hook chặn → task BLOCKED, báo user
+                        (user cho làm tiếp → `$B unblock <task-id> --role <role>`)
   3. Agent DONE rồi mà thông báo chạy nền tới sau: bỏ qua, kết quả đã lấy ở bước 2.
   4. Agent chạy `board.py done` (hoặc kết thúc) thì shell nền nó mở bằng `run_in_background` **tự bị tắt**. Vẫn còn:
      agent đã trả kết quả / board ghi DONE mà **10 giây sau** vẫn hiện đang chạy ("waiting on shell": còn shell nền

@@ -386,5 +386,27 @@ _r = subprocess.run([sys.executable, BOARD, "plan", "X", "--set", "A @backend-de
                     env={**ENV, "AGENT_TEAM_BOARD_DB": _old}, cwd=tmp)
 check("board.db cũ (0.20.0): tự thêm cột grp, plan chạy được", _r.returncode == 0 and _r.stdout.count("∥") == 2)
 
+# ---- gọi lại agent treo tối đa MAX_RETRY lần, mỗi lần gọi lại lưu 1 dòng agent_attempts ----
+_db = bm.connect()
+R, RR = "20261201-retry", "backend-dev"
+_run = bm.current_run(_db, R, tmp)
+bm.touch_run(_db, R, RR, _run)
+check("chưa treo: gọi lại được", not bm.retry_blocked(_db, R, RR, tmp))
+for _ in range(bm.MAX_RETRY):
+    bm.mark_hung(_db, R, _run, [(RR, "stuck", "")])
+    bm.begin_agent(_db, R, RR, tmp)
+check("gọi lại 2 lần: retries = 2", bm.run_row(_db, R, RR, _run)["retries"] == 2)
+check("mỗi lần gọi lại 1 dòng agent_attempts (giữ lần treo)",
+      [r[0] for r in _db.execute("SELECT hung FROM agent_attempts WHERE task=? ORDER BY attempt", (R,))] == [1, 1])
+check("lần 3 chưa treo: vẫn gọi được", not bm.retry_blocked(_db, R, RR, tmp))
+bm.mark_hung(_db, R, _run, [(RR, "stuck", "")])
+check("treo lần 3: chặn gọi lại", bm.retry_blocked(_db, R, RR, tmp))
+check("unblock xoá đếm", run("unblock", R, "--role", RR)[0] == 0 and not bm.retry_blocked(_db, R, RR, tmp))
+bm.mark_hung(_db, R, _run, [(RR, "stuck", "")]); bm.begin_agent(_db, R, RR, tmp)
+bm.touch_run(_db, R, RR, _run, state="DONE")
+bm.begin_agent(_db, R, RR, tmp)
+check("gọi lại sau DONE (không treo): đếm về 0", bm.run_row(_db, R, RR, _run)["retries"] == 0)
+_db.close()
+
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

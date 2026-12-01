@@ -1,3 +1,15 @@
+# Release notes - 01/12/2026 (v0.53.0 - agent treo, JSON trạng thái, dọn khi tắt ngang)
+
+## Thay đổi
+- Gọi lại agent treo tối đa 2 lần / lượt. Lần 3 hook chặn → task BLOCKED. User cho làm tiếp: `board.py unblock <task-id> --role <role>`.
+- Mỗi lần gọi lại agent lưu 1 dòng riêng (bảng `agent_attempts`), không ghi đè lần treo.
+- `progress.py --json`: bước, %, cổng còn thiếu, agent (kèm số lần gọi lại) của task hiện tại, pool, task lẻ. Có `"schema": 1`.
+- `pool.py reconcile`: dọn container clone của task đã xong / không còn, file khoá `merging` sót lại. `/agent-team:resume` luôn chạy.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- `CLONE_MODE=schema`: DB riêng của task bị bỏ ngang chưa tự xoá, chạy `agent-db.sh down <task-id>`.
+
 # Release notes - 30/11/2026 (v0.52.0 - mỗi task 1 commit)
 
 ## Thay đổi

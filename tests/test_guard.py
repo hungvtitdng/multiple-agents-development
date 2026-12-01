@@ -1013,6 +1013,14 @@ print(f"{'PASS' if ok else 'FAIL'}  plan sau khi Lead gọi backend-dev: ▶ bư
 open(TM, "w").write("# T-5\n")
 _bp("plan", "T-5", "--set", "API @backend-dev ∥ Màn hình @frontend-dev")
 check("S3 FE_PATHS: BE ∥ FE cùng nhóm → được", "Agent", {"subagent_type": "frontend-dev"}, None, pf, OK)
+import sqlite3 as _sq3
+_c = _sq3.connect(os.path.join(pf, ".agent-team/board.db"))
+_c.execute("INSERT INTO agent_runs(task, role, run, started_at, last_seen, hung, retries) VALUES('T-5','backend-dev','S3',0,0,1,2)")
+_c.commit(); _c.close()
+check("backend-dev treo, đã gọi lại 2 lần → chặn gọi lần 3", "Agent", BE, None, pf, B)
+_bp("unblock", "T-5", "--role", "backend-dev")
+check("user cho làm tiếp (unblock) → gọi được", "Agent", BE, None, pf, OK)
+total += 2
 total += 1
 
 # ---- v0.21.1: .env* được xem / sửa, cấm commit / push ----

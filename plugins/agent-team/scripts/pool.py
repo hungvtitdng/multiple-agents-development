@@ -20,7 +20,7 @@ Team (Phase B / C):
   handoff         kiểm bàn giao cuối Phase B
   claimable       module nhận được ngay / chờ / đã có người nhận
   claim <M-n>     nhận module: branch task/YYYYMMDD-<DEV_ID>-m<n> từ origin/BASE_BRANCH, ghi Người chạy, push
-  reconcile       task có branch đã nằm trong branch phiên (user merge tay) → DONE + dọn worktree
+  reconcile       dọn clone / khoá sót khi phiên tắt ngang; task có branch đã nằm trong branch phiên (user merge tay) → DONE + dọn worktree
   sync            đồng bộ origin/BASE_BRANCH vào branch hiện tại (conflict → --abort, báo file)
   status | resume
 """
@@ -749,7 +749,49 @@ def cmd_merge_end(db, root, a):
     maybe_module_done(db, root, r["module"])
 
 
+TASK_DONE_RE = re.compile(r"(?m)^\|\s*Trạng thái\s*\|\s*DONE\b")
+
+
+def task_slug(t):
+    return re.sub(r"[^a-z0-9_.-]", "-", t.lower())
+
+
+def live_tasks(db, root):
+    """Task chưa xong: trong pool (khác DONE) hoặc có TASK.md (thư mục chính / worktree) chưa ghi Trạng thái DONE."""
+    ids = {r["task_id"] for r in db.execute("SELECT task_id FROM pool WHERE state != 'DONE'")}
+    wt = cfg(root, "WORKTREE_DIR", ".worktrees")
+    for p in glob.glob(os.path.join(root, "docs", "agent-tasks", "*", "TASK.md")) + \
+             glob.glob(os.path.join(root, wt, "*", "docs", "agent-tasks", "*", "TASK.md")):
+        if not TASK_DONE_RE.search(open(p, encoding="utf-8", errors="ignore").read()):
+            ids.add(os.path.basename(os.path.dirname(p)))
+    return {task_slug(t) for t in ids}
+
+
+def gc_orphans(db, root):
+    """Phiên bị tắt ngang: xoá container clone của task đã xong / không còn, file khoá merging không còn task MERGING."""
+    live, out = live_tasks(db, root), []
+    # shortcut: DB riêng của task (CLONE_MODE=schema) bị bỏ ngang chưa tự xoá, chạy tay `agent-db.sh down <task-id>`
+    for st in glob.glob(os.path.join(root, ".agent-team", "clones", "agent-clone-*.state")):
+        name = os.path.basename(st)[:-len(".state")]
+        if name[len("agent-clone-"):] in live:
+            continue
+        try:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        os.remove(st)
+        out.append(name)
+    lock = os.path.join(root, ".agent-team", "merging")
+    if os.path.isfile(lock) and not db.execute("SELECT 1 FROM pool WHERE state='MERGING'").fetchone():
+        os.remove(lock)
+        out.append(".agent-team/merging")
+    return out
+
+
 def cmd_reconcile(db, root, a):
+    gone = gc_orphans(db, root)
+    if gone:
+        print("dọn tài nguyên còn sót: " + ", ".join(gone))
     done = []
     for r in db.execute("SELECT * FROM pool WHERE state NOT IN ('DONE', 'WAIT', 'MERGING') AND branch IS NOT NULL").fetchall():
         if git(root, "merge-base", "--is-ancestor", r["branch"], "HEAD")[0]:

@@ -7,6 +7,7 @@ Lead:  team <task> --roles a,b | open <task> <S#> <R#> [--roles a,b] [--goal "..
        plan <task> [--set "bước 1 @role ∥ bước 2 @role | bước 3 @role"] | step <task> <n> start|done|skip|todo
        (| = bước sau, ∥ = chạy song song. Lead gọi agent → hook tự ▶; agent done → tự ✅)
 Role:  post <task> --role <role> [--reply ID] [--mention a,b] [--body ".." | stdin]
+       unblock <task> --role r   (user cho gọi lại agent đã treo quá MAX_RETRY lần)
 Mọi người: read <task> [--all | --stage S2 --round 1 | --mention role | --since ID] | status <task> | whys <task> [--open]
 
 WHY trong bài post (mỗi dòng một lệnh, dòng sau không có từ khoá thì nối vào nội dung):
@@ -27,6 +28,7 @@ import sys
 import time
 
 MAX_LINES = 80
+MAX_RETRY = 2
 MAX_CHARS = 8000
 MENTION_RE = re.compile(r"@([a-z][a-z-]+)")
 
@@ -56,7 +58,11 @@ CREATE TABLE IF NOT EXISTS vote_log (
 CREATE TABLE IF NOT EXISTS agent_runs (
   task TEXT NOT NULL, role TEXT NOT NULL, run TEXT NOT NULL, started_at INTEGER NOT NULL, last_seen INTEGER NOT NULL,
   last_tool TEXT, busy_since INTEGER, tool_timeout INTEGER, state TEXT NOT NULL DEFAULT 'RUNNING',
-  step TEXT, eta_min INTEGER, result TEXT, ended_at INTEGER, bg TEXT, PRIMARY KEY(task, role, run));
+  step TEXT, eta_min INTEGER, result TEXT, ended_at INTEGER, bg TEXT, hung INTEGER NOT NULL DEFAULT 0,
+  retries INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(task, role, run));
+CREATE TABLE IF NOT EXISTS agent_attempts (
+  task TEXT NOT NULL, role TEXT NOT NULL, run TEXT NOT NULL, attempt INTEGER NOT NULL, started_at INTEGER, ended_at INTEGER,
+  state TEXT, hung INTEGER, last_tool TEXT, step TEXT, PRIMARY KEY(task, role, run, attempt));
 CREATE TABLE IF NOT EXISTS plan_steps (
   task TEXT NOT NULL, n INTEGER NOT NULL, title TEXT NOT NULL, role TEXT, state TEXT NOT NULL DEFAULT 'todo',
   started_at INTEGER, ended_at INTEGER, grp INTEGER, PRIMARY KEY(task, n));
@@ -101,9 +107,11 @@ def connect():
     if "grp" not in {r[1] for r in db.execute("PRAGMA table_info(plan_steps)")}:  # board.db của v0.20.0
         db.execute("ALTER TABLE plan_steps ADD COLUMN grp INTEGER")
         db.commit()
-    if "bg" not in {r[1] for r in db.execute("PRAGMA table_info(agent_runs)")}:
-        db.execute("ALTER TABLE agent_runs ADD COLUMN bg TEXT")
-        db.commit()
+    cols = {r[1] for r in db.execute("PRAGMA table_info(agent_runs)")}
+    for col, ddl in (("bg", "bg TEXT"), ("hung", "hung INTEGER NOT NULL DEFAULT 0"), ("retries", "retries INTEGER NOT NULL DEFAULT 0")):
+        if col not in cols:
+            db.execute(f"ALTER TABLE agent_runs ADD COLUMN {ddl}")
+            db.commit()
     return db
 
 
@@ -1308,11 +1316,20 @@ def agent_view(db, task, run, roles, hang_s, since):
         info = (f" · {r['step']}" if r["step"] else "") + (f" · còn ~{r['eta_min']} phút" if r["eta_min"] else "") + \
                (f" · thường mất ~{typ} phút" if typ else "")
         tool = f" · {'đang chạy' if r['busy_since'] else 'tool cuối'}: {r['last_tool']}" if r["last_tool"] else ""
+        info += f" · đã gọi lại {r['retries']}/{MAX_RETRY}" if r["retries"] else ""
         if idle > limit:
             out.append((role, "stuck", f"{role}: ⚠ im {idle // 60} phút{tool}{info}"))
         else:
             out.append((role, "running", f"{role}: đang làm (lần cuối {idle}s trước){tool}{info}"))
     return out
+
+
+def mark_hung(db, task, run, view):
+    roles = [role for role, k, _ in view if k == "stuck"]
+    for role in roles:
+        db.execute("UPDATE agent_runs SET hung=1 WHERE task=? AND role=? AND run=? AND state != 'DONE'", (task, role, run))
+    if roles:
+        db.commit()
 
 
 def expected_roles(db, task, a_roles):
@@ -1338,6 +1355,7 @@ def cmd_wait(db, a):
             return
         kinds = {k for _, k, _ in view}
         done_all = kinds == {"done"}
+        mark_hung(db, a.task, run, view)
         if done_all or "stuck" in kinds or time.time() - start >= a.max:
             head = ("XONG: mọi agent DONE" if done_all else "CÓ AGENT TREO: dừng (TaskStop) rồi gọi lại kèm lý do"
                     if "stuck" in kinds else "CHƯA XONG, đang chạy bình thường: gọi wait lần nữa")
@@ -1356,6 +1374,7 @@ def cmd_stuck(db, a):
     run = current_run(db, a.task, root)
     r = open_round(db, a.task)
     view = agent_view(db, a.task, run, expected_roles(db, a.task, None), hang_s, r["opened_at"] if r else int(time.time()))
+    mark_hung(db, a.task, run, view)
     bad = [(role, line) for role, k, line in view if k == "stuck"]
     if not bad:
         print("Không có agent treo")
@@ -1547,14 +1566,33 @@ def finish_step(db, task, role):
     return r[0] if r else None
 
 
+def retry_blocked(db, task, role, root=None):
+    """Agent `role` đã treo và được gọi lại MAX_RETRY lần ở lượt hiện tại: không gọi lại nữa."""
+    row = run_row(db, task, role, current_run(db, task, root))
+    return bool(row) and bool(row["hung"]) and row["retries"] >= MAX_RETRY
+
+
 def begin_agent(db, task, role, root=None):
-    """Hook (Lead gọi agent `role`): lượt chạy mới của role (xoá DONE cũ cùng giai đoạn) + ▶ bước của role."""
+    """Hook (Lead gọi agent `role`): lần trước lưu vào agent_attempts, lượt chạy mới của role + ▶ bước của role."""
     run, now = current_run(db, task, root), int(time.time())
-    if run_row(db, task, role, run):
-        db.execute("UPDATE agent_runs SET state='RUNNING', result=NULL, ended_at=NULL, step=NULL, eta_min=NULL, "
-                   "started_at=?, last_seen=?, busy_since=NULL WHERE task=? AND role=? AND run=?", (now, now, task, role, run))
+    row = run_row(db, task, role, run)
+    if row:
+        n = db.execute("SELECT count(*) FROM agent_attempts WHERE task=? AND role=? AND run=?", (task, role, run)).fetchone()[0] + 1
+        db.execute("INSERT INTO agent_attempts(task, role, run, attempt, started_at, ended_at, state, hung, last_tool, step) "
+                   "VALUES(?,?,?,?,?,?,?,?,?,?)", (task, role, run, n, row["started_at"], row["ended_at"] or row["last_seen"],
+                                                   row["state"], row["hung"], row["last_tool"], row["step"]))
+        db.execute("UPDATE agent_runs SET state='RUNNING', result=NULL, ended_at=NULL, step=NULL, eta_min=NULL, last_tool=NULL, "
+                   "started_at=?, last_seen=?, busy_since=NULL, hung=0, retries=? WHERE task=? AND role=? AND run=?",
+                   (now, now, row["retries"] + 1 if row["hung"] else 0, task, role, run))
         db.commit()
     return start_step(db, task, role)
+
+
+def cmd_unblock(db, a):
+    role, run = norm_role(a.role), current_run(db, a.task)
+    db.execute("UPDATE agent_runs SET hung=0, retries=0 WHERE task=? AND role=? AND run=?", (a.task, role, run))
+    db.commit()
+    print(f"{role} ({run}): đã xoá đếm gọi lại, Lead gọi lại được")
 
 
 def parallel_ok(db, task, a="backend-dev", b="frontend-dev"):
@@ -1625,6 +1663,8 @@ def main(argv=None):
     wt = sp.add_parser("wait", help="Lead chờ agent nền: đọc trạng thái mỗi --interval giây")
     wt.add_argument("task"), wt.add_argument("--roles"), wt.add_argument("--hang", type=int, help="phút im lặng coi là treo (mặc định HANG_MINUTES / 10)")
     wt.add_argument("--interval", type=int, default=30), wt.add_argument("--max", type=int, default=540, help="giây tối đa 1 lần chờ (lệnh Bash tối đa 10 phút)")
+    ub = sp.add_parser("unblock", help="user cho gọi lại agent đã treo quá MAX_RETRY lần")
+    ub.add_argument("task"), ub.add_argument("--role", required=True)
     sk = sp.add_parser("stuck", help="agent đang treo + lệnh đang kẹt")
     sk.add_argument("task"), sk.add_argument("--hang", type=int)
     pl = sp.add_parser("plan", help="Lead: danh sách bước của task (in ra để dán vào chat)")

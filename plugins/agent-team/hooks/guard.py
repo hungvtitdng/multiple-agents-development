@@ -1247,15 +1247,22 @@ def check_plan(ti, cwd):
                   "hoặc ghi lý do vào TASK.md: `- Song song: KHÔNG - <vì sao: FE chờ API nào / task chỉ BE / chỉ FE>`")
     role = (ti.get("subagent_type") or "").strip().lower().split(":")[-1]
     if rows and role:
+        over = False
         try:
             os.chdir(root)
             board = load_board()
             db = board.connect()
-            board.begin_agent(db, task, role, root)
+            over = board.retry_blocked(db, task, role, root)
+            if not over:
+                board.begin_agent(db, task, role, root)
             db.close()
         except BaseException as e:  # ghi trạng thái lỗi thì bỏ qua, không chặn gọi agent
             if os.environ.get("AGENT_TEAM_DEBUG") == "1":
                 sys.stderr.write(f"[agent-team guard] begin_agent: {e!r}\n")
+        if over:
+            block(f"{role} đã treo và được gọi lại {board.MAX_RETRY} lần ở lượt này. Task BLOCKED: ghi lý do treo + điều kiện tiếp tục "
+                  f"vào TASK.md (pool: `pool.py set <label> BLOCKED --note \"{role} treo\"`), báo user. "
+                  f"User xử lý xong và cho làm tiếp → `board.py unblock {task} --role {role}` rồi gọi lại")
 
 
 def check_stage(path, cwd):

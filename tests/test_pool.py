@@ -309,6 +309,20 @@ sh(d, "git", "merge", "-q", "--no-edit", "task/20261126-m2-t20")
 code, out = run("reconcile")
 check("reconcile: task đã merge tay → DONE + xoá worktree", code == 0 and "M-2/T-20" in out and not os.path.isdir(w20))
 check("reconcile: task chưa có commit nào không bị đánh DONE", os.path.isdir(w21) and "M-2/T-21" not in out)
+_bin = os.path.join(d, ".agent-team", "fakebin"); os.makedirs(_bin)
+_dlog = os.path.join(d, ".agent-team", "docker.log")
+open(os.path.join(_bin, "docker"), "w").write(f"#!/bin/sh\necho \"$@\" >> {_dlog}\n"); os.chmod(os.path.join(_bin, "docker"), 0o755)
+_cl = os.path.join(d, ".agent-team", "clones"); os.makedirs(_cl, exist_ok=True)
+for _n in ("agent-clone-20261126-m2-t21", "agent-clone-old-task"):
+    open(os.path.join(_cl, _n + ".state"), "w").write("x")
+open(os.path.join(d, ".agent-team", "merging"), "w").close()
+_env0 = dict(ENV); ENV["PATH"] = _bin + os.pathsep + ENV["PATH"]
+code, out = run("reconcile")
+ENV.clear(); ENV.update(_env0)
+check("reconcile dọn container clone của task không còn, giữ task đang chạy",
+      "agent-clone-old-task" in out and "rm -f agent-clone-old-task" in open(_dlog).read()
+      and "t21" not in open(_dlog).read() and os.path.isfile(os.path.join(_cl, "agent-clone-20261126-m2-t21.state")))
+check("reconcile xoá file khoá merging khi không task nào MERGING", not os.path.isfile(os.path.join(d, ".agent-team", "merging")))
 
 # ---- v0.45.0: commit — agent xong, 1 lệnh add + commit file vùng của role ----
 cfg('MAX_PARALLEL=8\nFE_PATHS="web"\nTEST_PATHS="tests"\n')

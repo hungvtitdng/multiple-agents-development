@@ -108,6 +108,17 @@ check("status line: bước 2/4 + còn", "bước 2/4: Đăng ký, 2FA" in out a
 out = runl()
 check("--list: bảng khung #/Bước/Role/Trạng thái", "│ # │ Bước" in out and "│ Trạng thái" in out and "┌" in out and "└" in out
       and "│ Scaffold starter │ backend-dev   │ ✅ Xong" in out and "▶ Đang làm" in out and "│ Test + lint      │ test-executor │ ⏳ Chờ" in out)
+db.execute("CREATE TABLE agent_runs (task TEXT, role TEXT, run TEXT, started_at INTEGER, last_seen INTEGER, last_tool TEXT, "
+           "state TEXT, step TEXT, hung INTEGER, retries INTEGER)")
+db.execute("INSERT INTO agent_runs VALUES('T-7','backend-dev','S3',1,2,'Bash: rspec','RUNNING',NULL,0,1)")
+db.commit()
+r = subprocess.run([sys.executable, SCRIPT, "--json"], capture_output=True, text=True, cwd=os.path.join(d, "docs"))
+j = json.loads(r.stdout)
+cur = j["current"]
+check("--json: schema 1, task, bước, % theo giai đoạn", j["schema"] == 1 and cur["task"] == "T-7" and len(cur["steps"]) == 4
+      and cur["steps"][1]["state"] == "doing" and 0 <= cur["percent"] <= 100 and j["pool"] == [])
+check("--json: agent + số lần gọi lại", cur["agents"][0]["role"] == "backend-dev" and cur["agents"][0]["retries"] == 1)
+check("--json: cổng còn thiếu là list", isinstance(cur["gate_missing"], list))
 db.execute("UPDATE plan_steps SET state='done' WHERE n=2"); db.commit()
 check("chưa bước nào đang chạy: bước tiếp 3/4", "bước tiếp 3/4: Khung R-54" in run()[1])
 db.execute("UPDATE plan_steps SET state='done'"); db.commit()
