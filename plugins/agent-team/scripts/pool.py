@@ -770,10 +770,30 @@ def live_tasks(db, root):
     return {task_slug(t) for t in ids}
 
 
+def gc_schema_dbs(root, live):
+    prefix = f"db_{cfg(root, 'DB_NAME', '')}_"
+    if cfg(root, "CLONE_MODE", "") != "schema" or prefix == "db__":
+        return []
+    keep, out = {re.sub(r"[.-]", "_", t) for t in live}, []
+    sh_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent-db.sh")
+    wt = cfg(root, "WORKTREE_DIR", ".worktrees")
+    for mark in glob.glob(os.path.join(root, ".agent-team", prefix + "*")) + glob.glob(os.path.join(root, wt, "*", ".agent-team", prefix + "*")):
+        ts = os.path.basename(mark)[len(prefix):]
+        if ts in keep:
+            continue
+        try:
+            ok = subprocess.run(["bash", sh_path, "down", ts], cwd=os.path.dirname(os.path.dirname(mark)), capture_output=True, timeout=120).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            ok = False
+        if ok:
+            out.append(os.path.basename(mark)[3:])
+    return out
+
+
 def gc_orphans(db, root):
-    """Phiên bị tắt ngang: xoá container clone của task đã xong / không còn, file khoá merging không còn task MERGING."""
+    """Phiên bị tắt ngang: xoá container clone + DB riêng (CLONE_MODE=schema) của task đã xong / không còn, file khoá merging không còn task MERGING."""
     live, out = live_tasks(db, root), []
-    # shortcut: DB riêng của task (CLONE_MODE=schema) bị bỏ ngang chưa tự xoá, chạy tay `agent-db.sh down <task-id>`
+    out += gc_schema_dbs(root, live)
     for st in glob.glob(os.path.join(root, ".agent-team", "clones", "agent-clone-*.state")):
         name = os.path.basename(st)[:-len(".state")]
         if name[len("agent-clone-"):] in live:

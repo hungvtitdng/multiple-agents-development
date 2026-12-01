@@ -325,6 +325,16 @@ check("reconcile dọn container clone của task không còn, giữ task đang 
       "agent-clone-old-task" in out and "rm -f agent-clone-old-task" in open(_dlog).read()
       and "t21" not in open(_dlog).read() and os.path.isfile(os.path.join(_cl, "agent-clone-20261126-m2-t21.state")))
 check("reconcile xoá file khoá merging khi không task nào MERGING", not os.path.isfile(os.path.join(d, ".agent-team", "merging")))
+cfg("MAX_PARALLEL=8\nCLONE_MODE=schema\nDB_NAME=app\nDB_ENGINE=mysql\nDB_SERVICE=db\n")
+_old, _live = os.path.join(d, ".agent-team", "db_app_old_task"), os.path.join(w21, ".agent-team", "db_app_20261126_m2_t21")
+os.makedirs(os.path.dirname(_live), exist_ok=True)
+open(_old, "w").close(), open(_live, "w").close(), open(_dlog, "w").close()
+ENV["PATH"] = _bin + os.pathsep + ENV["PATH"]
+code, out = run("reconcile")
+ENV.clear(); ENV.update(_env0)
+check("reconcile (schema) xoá DB của task không còn, giữ DB task đang chạy",
+      "app_old_task" in out and "DROP DATABASE IF EXISTS `app_old_task`" in open(_dlog).read()
+      and not os.path.isfile(_old) and os.path.isfile(_live) and "m2_t21" not in open(_dlog).read())
 
 # ---- v0.45.0: commit — agent xong, 1 lệnh add + commit file vùng của role ----
 cfg('MAX_PARALLEL=8\nFE_PATHS="web"\nTEST_PATHS="tests"\n')

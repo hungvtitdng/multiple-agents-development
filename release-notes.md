@@ -1,3 +1,11 @@
+# Release notes - 01/12/2026 (v0.54.1 - dọn DB riêng khi tắt ngang)
+
+## Thay đổi
+- `pool.py reconcile` (chạy đầu `/agent-team:resume`): `CLONE_MODE=schema` thì xoá luôn DB riêng của task đã xong / không còn.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 01/12/2026 (v0.54.0 - mức hỏi, cờ, JSON cho hệ thống ngoài)
 
 ## Thay đổi
