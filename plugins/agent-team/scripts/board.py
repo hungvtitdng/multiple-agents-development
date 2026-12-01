@@ -8,6 +8,11 @@ Lead:  team <task> --roles a,b | open <task> <S#> <R#> [--roles a,b] [--goal "..
        (| = bước sau, ∥ = chạy song song. Lead gọi agent → hook tự ▶; agent done → tự ✅)
 Role:  post <task> --role <role> [--reply ID] [--mention a,b] [--body ".." | stdin]
        unblock <task> --role r   (user cho gọi lại agent đã treo quá MAX_RETRY lần)
+Cờ + hỏi (mức hỏi, task.md mục 5b; progress.py --json xuất `flags`, `asks`):
+       flag <task> BLOCKED|SECURITY [--note "lý do"] [--off]
+       ask <task> --q "câu hỏi" --suggest "đề xuất" [--level CAO] [--assumption]   (tự bật cờ ASK / ASSUMPTION)
+       answer <task> <n> [--text "trả lời"]   (không --text: theo đề xuất / giả định Đúng; giả định có --text: Sai)
+       asks <task> [--json]
 Mọi người: read <task> [--all | --stage S2 --round 1 | --mention role | --since ID] | status <task> | whys <task> [--open]
 
 WHY trong bài post (mỗi dòng một lệnh, dòng sau không có từ khoá thì nối vào nội dung):
@@ -66,7 +71,13 @@ CREATE TABLE IF NOT EXISTS agent_attempts (
 CREATE TABLE IF NOT EXISTS plan_steps (
   task TEXT NOT NULL, n INTEGER NOT NULL, title TEXT NOT NULL, role TEXT, state TEXT NOT NULL DEFAULT 'todo',
   started_at INTEGER, ended_at INTEGER, grp INTEGER, PRIMARY KEY(task, n));
+CREATE TABLE IF NOT EXISTS flags (
+  task TEXT NOT NULL, flag TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL, PRIMARY KEY(task, flag));
+CREATE TABLE IF NOT EXISTS asks (
+  task TEXT NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, level TEXT, question TEXT NOT NULL, suggest TEXT NOT NULL,
+  answer TEXT, created_at INTEGER NOT NULL, answered_at INTEGER, PRIMARY KEY(task, n));
 """
+FLAGS = ("BLOCKED", "SECURITY", "ASK", "ASSUMPTION")
 OPEN_STATUS = ("open", "voting")
 _P = r"^\s*(?:[-*]\s*)?"
 KW = [
@@ -1595,6 +1606,60 @@ def cmd_unblock(db, a):
     print(f"{role} ({run}): đã xoá đếm gọi lại, Lead gọi lại được")
 
 
+def set_flag(db, task, flag, note, on):
+    if on:
+        db.execute("INSERT OR REPLACE INTO flags(task, flag, note, created_at) VALUES(?,?,?,?)", (task, flag, note, int(time.time())))
+    else:
+        db.execute("DELETE FROM flags WHERE task=? AND flag=?", (task, flag))
+
+
+def cmd_flag(db, a):
+    set_flag(db, a.task, a.flag, a.note, not a.off)
+    db.commit()
+    print(f"{a.task}: {'tắt' if a.off else 'bật'} cờ {a.flag}")
+
+
+def sync_ask_flag(db, task, kind):
+    n = db.execute("SELECT count(*) FROM asks WHERE task=? AND kind=? AND answer IS NULL", (task, kind)).fetchone()[0]
+    set_flag(db, task, "ASK" if kind == "question" else "ASSUMPTION", f"{n} chờ trả lời", n > 0)
+
+
+def cmd_ask(db, a):
+    kind = "assumption" if a.assumption else "question"
+    n = db.execute("SELECT COALESCE(max(n), 0) + 1 FROM asks WHERE task=?", (a.task,)).fetchone()[0]
+    db.execute("INSERT INTO asks(task, n, kind, level, question, suggest, created_at) VALUES(?,?,?,?,?,?,?)",
+               (a.task, n, kind, a.level, a.q, a.suggest, int(time.time())))
+    sync_ask_flag(db, a.task, kind)
+    db.commit()
+    print(f"{n}: {a.q}")
+
+
+def cmd_answer(db, a):
+    r = db.execute("SELECT * FROM asks WHERE task=? AND n=?", (a.task, a.n)).fetchone()
+    if not r:
+        die(f"không có câu {a.n} (xem: board.py asks {a.task})")
+    if r["kind"] == "question":
+        ans = a.text or r["suggest"]
+    else:
+        ans = f"Sai: {a.text}" if a.text else "Đúng"
+    db.execute("UPDATE asks SET answer=?, answered_at=? WHERE task=? AND n=?", (ans, int(time.time()), a.task, a.n))
+    sync_ask_flag(db, a.task, r["kind"])
+    db.commit()
+    print(f"{a.n}: {ans}")
+
+
+def cmd_asks(db, a):
+    rows = [dict(r) for r in db.execute("SELECT * FROM asks WHERE task=? ORDER BY n", (a.task,))]
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return
+    for r in rows:
+        kind = "giả định" if r["kind"] == "assumption" else "câu hỏi"
+        print(f"{r['n']} [{kind}{' · ' + r['level'] if r['level'] else ''}] {r['question']} | đề xuất: {r['suggest']} | {r['answer'] or 'CHỜ TRẢ LỜI'}")
+    if not rows:
+        print("Không có câu hỏi / giả định nào")
+
+
 def parallel_ok(db, task, a="backend-dev", b="frontend-dev"):
     """Có nhóm ∥ chứa cả role a và b."""
     groups = {}
@@ -1665,6 +1730,15 @@ def main(argv=None):
     wt.add_argument("--interval", type=int, default=30), wt.add_argument("--max", type=int, default=540, help="giây tối đa 1 lần chờ (lệnh Bash tối đa 10 phút)")
     ub = sp.add_parser("unblock", help="user cho gọi lại agent đã treo quá MAX_RETRY lần")
     ub.add_argument("task"), ub.add_argument("--role", required=True)
+    fl = sp.add_parser("flag", help="bật / tắt cờ của task (lý do dừng)")
+    fl.add_argument("task"), fl.add_argument("flag", choices=FLAGS), fl.add_argument("--note"), fl.add_argument("--off", action="store_true")
+    ak = sp.add_parser("ask", help="Lead: 1 câu hỏi (hoặc --assumption: 1 giả định) kèm đề xuất, chờ người trả lời")
+    ak.add_argument("task"), ak.add_argument("--q", required=True), ak.add_argument("--suggest", required=True)
+    ak.add_argument("--level"), ak.add_argument("--assumption", action="store_true")
+    an = sp.add_parser("answer", help="trả lời câu n: không --text = theo đề xuất / giả định Đúng")
+    an.add_argument("task"), an.add_argument("n", type=int), an.add_argument("--text")
+    aq = sp.add_parser("asks", help="danh sách câu hỏi / giả định + câu trả lời")
+    aq.add_argument("task"), aq.add_argument("--json", action="store_true")
     sk = sp.add_parser("stuck", help="agent đang treo + lệnh đang kẹt")
     sk.add_argument("task"), sk.add_argument("--hang", type=int)
     pl = sp.add_parser("plan", help="Lead: danh sách bước của task (in ra để dán vào chat)")

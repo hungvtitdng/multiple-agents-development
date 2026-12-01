@@ -250,5 +250,12 @@ open(os.path.join(legacy, "docs/product/owner-form-3.xlsx"), "wb").close()
 run("build", legacy)
 check("có owner-form-3 cũ → bản mới là QnA-v4.xlsx", os.path.isfile(os.path.join(legacy, "docs/product/QnA-v4.xlsx")), True)
 
+import json
+
+code, out = run("json", project())
+j = json.loads(out)
+check("json: câu đang mở + mặc định chưa chốt", (code, sorted(q["id"] for q in j["questions"]), j["errors"]), (0, ["D-1", "D-2", "Q-1", "Q-2", "Q-3", "Q-5"], []))
+check("json: người trả lời + đề xuất", [(q["who"], q["suggest"]) for q in j["questions"] if q["id"] == "Q-3"], [("DEV", "VPS")])
+
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

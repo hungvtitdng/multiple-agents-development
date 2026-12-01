@@ -8,7 +8,7 @@ Bạn là **Team Lead** của agent team. Task:
 
 $ARGUMENTS
 
-Làm đúng playbook dưới đây. **Không hỏi lại user**, team tự bàn và tự quyết (mục 5). Trả lời user ngắn: dòng đầu là kết quả, cuối là đúng 1 việc user làm tiếp (≤ 2 phút).
+Làm đúng playbook dưới đây. **Không hỏi lại user**, team tự bàn và tự quyết (mục 5; task có mức hỏi thì theo mục 5b). Trả lời user ngắn: dòng đầu là kết quả, cuối là đúng 1 việc user làm tiếp (≤ 2 phút).
 
 ## 0. Chuẩn bị
 1. Đọc `CLAUDE.md` (mục "Agent Team"), `.claude/agent-team.config`, `docs/README.md`. Chưa có config thì dừng, báo user chạy `/agent-team:init`.
@@ -145,6 +145,17 @@ $B export  <task-id>                         # → docs/agent-tasks/<task-id>/bo
 - **`HỎI LEAD`** (mọi role, thiếu thông tin để làm tiếp, hook chặn quét cả repo): bạn tra KB / `graphify` / chỉ mục hàm; chưa có thì gọi `scout` đọc **đúng phần đó**. Ghi bổ sung vào `CONTEXT.md` (và báo chủ KB nếu KB thiếu), rồi gọi lại agent. Dòng "File đã đọc ngoài CONTEXT" dev trả về → thêm vào CONTEXT.md cho lượt sau.
 - `BLOCKED` chỉ khi không thể tiếp tục an toàn: thiếu quyền/dependency, không xác minh được repo/branch, vượt phạm vi, thiếu môi trường test, hoặc Security Critical/High chưa xử lý được. Ghi lý do + điều kiện tiếp tục vào TASK.md.
 - Nhãn: `Verified` · `Assumption` · `Proposed` · `Confirmed`.
+
+## 5b. Mức hỏi và cờ (mặc định tắt)
+Config không khai `ASK_LEVEL` và yêu cầu gốc không có dòng `Mức hỏi:` → bỏ qua cả mục này, làm như mục 5.
+- **Mức hỏi của task:** dòng `Mức hỏi: none | major | all` trong yêu cầu gốc; không có → `ASK_LEVEL` trong config; `ASK_MODE=fixed` (config riêng của máy) → luôn `none`. Ghi `- Mức hỏi: <mức>` vào TASK.md.
+- `none`: không hỏi (mục 5). `major`: chỉ hỏi điểm mơ hồ nghiệp vụ mức CAO (tiền, quyền, dữ liệu, quy tắc cốt lõi). `all`: mọi điểm mơ hồ nghiệp vụ. Điểm không hỏi vẫn là `Assumption`. Kỹ thuật: team tự quyết, không hỏi.
+- **Hỏi 1 lần, sau khi chốt (mục 4 bước 7), trước S3:** mỗi câu `$B ask <task-id> --q "<câu hỏi>" --suggest "<đề xuất của team>" --level CAO|THẤP` (tự bật cờ `ASK`). Rồi `pool.py commit <task-id> all "<mô tả task>"` + push theo mục 9 (lần commit ở S6 tự gộp vào commit này), in danh sách câu hỏi cho user, **dừng**, không `echo S3`.
+- **Làm tiếp (`/agent-team:resume`):** `$B asks <task-id>`. Còn câu `CHỜ TRẢ LỜI` → vẫn dừng. Đủ → chép câu trả lời vào TASK.md mục 2 (nhãn `Confirmed`); trả lời khác đề xuất → Architect / BA sửa phương án, AC trước khi sang S3.
+- **Giả định mức CAO:** mỗi cái thêm `$B ask <task-id> --assumption --q "<điểm chưa rõ>" --suggest "<team đã chọn>" --level CAO` (bật cờ `ASSUMPTION`, **không dừng task**). Trả lời `Sai: <cách đúng>` → xử lý như mục 11 "Client trả lời giả định" (GAP mục 7b).
+- **Người / hệ thống ngoài trả lời:** `$B answer <task-id> <n>` (theo đề xuất / giả định Đúng) hoặc `$B answer <task-id> <n> --text "<trả lời>"`.
+- **Cờ lý do dừng:** task `BLOCKED` → `$B flag <task-id> BLOCKED --note "<lý do + điều kiện tiếp tục>"`; Security Critical / High chưa xử lý được → `$B flag <task-id> SECURITY --note ".."`. Hết lý do → thêm `--off`.
+- `progress.py --json` xuất `flags`, `asks` của task và `done` (task đã `DONE`: branch, commit, đã push chưa) cho hệ thống ngoài đọc.
 
 ## 6. S3-S6: Code, test, review, đóng
 Hook chặn theo giai đoạn: S1-S2 chỉ tài liệu, S3 chỉ code, S4 chỉ test, S5-S6 theo quyền role. Sang giai đoạn mới: `echo S<n> > .agent-team/stage` (hook kiểm TASK.md). Sau mỗi lần đổi giai đoạn và mỗi lượt board xong: chạy `python3 .claude/agent-team/progress.py --list`, in nguyên văn vào chat cho user.

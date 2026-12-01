@@ -1,3 +1,18 @@
+# Release notes - 01/12/2026 (v0.54.0 - mức hỏi, cờ, JSON cho hệ thống ngoài)
+
+## Thay đổi
+- `board.py flag <task-id> BLOCKED|SECURITY [--note ".."] [--off]`: cờ lý do dừng của task.
+- `board.py ask / answer / asks`: câu hỏi và giả định kèm đề xuất, chờ người trả lời. `ask` tự bật cờ `ASK` / `ASSUMPTION`, đủ câu trả lời thì tự tắt.
+- Mức hỏi (`task.md` mục 5b): `major` / `all` thì Lead dừng sau debate, commit + push rồi chờ trả lời; `/agent-team:resume` đọc câu trả lời và làm tiếp. Không khai gì thì chạy như cũ.
+- `progress.py --json`: thêm `flags`, `asks` của task và `done` (task đã DONE: branch, commit, đã push chưa).
+- `pool.py add --clarity RÕ|VỪA|NHIỀU`: nhãn task còn nhiều chỗ chưa rõ, có trong `progress.py --json`.
+- `owner-form.py json`: in các câu đang chờ trả lời dạng JSON.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Muốn bật hỏi: thêm `ASK_LEVEL=major` (hoặc `all`) vào `.claude/agent-team.config`, hoặc ghi dòng `Mức hỏi: major` trong yêu cầu của task.
+- Máy không bao giờ được dừng để hỏi: thêm `ASK_MODE=fixed` vào `.claude/agent-team.local.config`.
+
 # Release notes - 01/12/2026 (v0.53.0 - agent treo, JSON trạng thái, dọn khi tắt ngang)
 
 ## Thay đổi

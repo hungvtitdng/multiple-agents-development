@@ -10,6 +10,8 @@ MAX_PARALLEL=
 MAX_DEBATE=
 # Cổng E2E đầu tiên cho worktree (đổi nếu 2 người chạy trên cùng 1 máy)
 E2E_PORT_BASE=
+# fixed = máy này không bao giờ dừng để hỏi (bỏ qua ASK_LEVEL và mức hỏi của task). Trống / flex = theo mức hỏi
+ASK_MODE=
 # Phút im lặng coi là agent treo
 HANG_MINUTES=
 # Status line: table | 1

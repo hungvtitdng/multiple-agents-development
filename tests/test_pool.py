@@ -64,7 +64,9 @@ check("nhãn sai bị từ chối", run("add", "T-1", "--task-id", "x", "--title
 check("task-id có / bị từ chối", run("add", "M-1/T-1", "--task-id", "a/b", "--title", "x")[0] == 1)
 run("add", "M-1/T-1", "--task-id", "20261124-m1-t1", "--title", "Auth API")
 run("add", "M-1/T-2", "--task-id", "20261124-m1-t2", "--title", "Màn đăng nhập")
-run("add", "M-1/T-3", "--task-id", "20261124-m1-t3", "--title", "Menu quyền", "--deps", "M-1/T-1")
+check("add --clarity lưu nhãn", run("add", "M-1/T-3", "--task-id", "20261124-m1-t3", "--title", "Menu quyền", "--deps", "M-1/T-1", "--clarity", "NHIỀU")[0] == 0
+      and sqlite3.connect(os.path.join(d, ".agent-team", "board.db")).execute("SELECT clarity FROM pool WHERE label='M-1/T-3'").fetchone()[0] == "NHIỀU")
+check("--clarity lạ bị từ chối", run("add", "M-1/T-3", "--task-id", "20261124-m1-t3", "--title", "x", "--clarity", "abc")[0] != 0)
 
 code, out = run("fill")
 check("fill: MAX_PARALLEL=2 → mở 2 task READY, T-3 chờ T-1", out.count("▶ ") == 2 and "M-1/T-3" not in out)

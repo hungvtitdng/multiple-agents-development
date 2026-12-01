@@ -4,6 +4,7 @@
 Dùng (Lead chạy, trong project):
   owner-form.py build  [thư mục project]          → docs/product/QnA-v<n>.xlsx
   owner-form.py import <file .xlsx|.csv> [project] → ghi câu trả lời vào questions.md, defaults.md
+  owner-form.py json   [thư mục project]          → in JSON các câu đang chờ trả lời (hệ thống ngoài đọc thay file .xlsx)
   --dir=<thư mục>: module mới trong app đang chạy (vd --dir=docs/product/modules/thanh-toan), cổng đọc ở MODULE.md
 
 Form: tên app + 2 mục, mỗi mục 1 bảng: # · Câu hỏi · Màn / mockup · Đề xuất của team · <người> duyệt / góp ý (ô trống).
@@ -15,6 +16,7 @@ Mở được bằng Excel, Numbers, Google Sheet (tải lên). Exit 0 = xong, 1
 """
 import csv
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -330,6 +332,14 @@ def cmd_build(root):
     return 0
 
 
+def cmd_json(root):
+    qs, ds, errs = form_rows(root)
+    row = lambda who, r: {"id": r[0], "who": who, "question": r[1], "screens": r[2], "suggest": r[3], "group": r[4]}
+    rows = [row(who, r) for who in ("OWNER", "DEV") for r in by_group(qs[who])] + [row("OWNER", r) for r in by_group(ds)]
+    print(json.dumps({"app": app_name(root), "questions": rows, "errors": errs}, ensure_ascii=False, indent=2))
+    return 0
+
+
 def cmd_import(root, path):
     rows = read_xlsx(path) if path.lower().endswith(".xlsx") else read_csv(path)
     hdr = next((k for k, r in enumerate(rows) if gc.clean(r.get("B", "")).lower().startswith("câu hỏi")), None)
@@ -385,13 +395,15 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     gc.set_dir(sys.argv[1:])
     P = gc.P
-    if not args or args[0] not in ("build", "import") or (args[0] == "import" and len(args) < 2):
+    if not args or args[0] not in ("build", "import", "json") or (args[0] == "import" and len(args) < 2):
         sys.stderr.write(__doc__)
         return 2
-    root = gc.find_root(args[2] if args[0] == "import" and len(args) > 2 else (args[1] if args[0] == "build" and len(args) > 1 else os.getcwd()))
+    root = gc.find_root(args[2] if args[0] == "import" and len(args) > 2 else (args[1] if args[0] in ("build", "json") and len(args) > 1 else os.getcwd()))
     if not root or not os.path.isdir(os.path.join(root, P)):
         sys.stderr.write(f"owner-form: không thấy .claude/agent-team.config hoặc {P}/\n")
         return 2
+    if args[0] == "json":
+        return cmd_json(root)
     return cmd_build(root) if args[0] == "build" else cmd_import(root, args[1])
 
 

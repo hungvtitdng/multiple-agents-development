@@ -7,7 +7,7 @@ Config (.claude/agent-team.config, đọc lại mỗi lần chạy → đổi l�
 
 Lead:
   module <M-n> [--kind NHẸ|VỪA|NẶNG] [--state DESIGN|SPLIT|DONE] [--title ..]
-  add <M-n/T-k> --task-id <id> --title ".." [--deps "M-1/T-1,M-2/T-3"]   (chỉ khi module đã chia task)
+  add <M-n/T-k> --task-id <id> --title ".." [--deps "M-1/T-1,M-2/T-3"] [--clarity RÕ|VỪA|NHIỀU]   (chỉ khi module đã chia task)
   fill            mở worktree cho task READY tới đủ MAX_PARALLEL (in việc Lead làm tiếp)
   set <M-n/T-k> <RUNNING|GAP|FIX|BLOCKED|MERGE_WAIT> [--note ".."]
   commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   agent xong: add file vùng của role + commit `[role] task-id: mô tả`, 1 dòng kết quả
@@ -39,7 +39,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS pool (
   label TEXT PRIMARY KEY, task_id TEXT NOT NULL UNIQUE, module TEXT NOT NULL, title TEXT NOT NULL, deps TEXT,
   state TEXT NOT NULL DEFAULT 'WAIT', worktree TEXT, branch TEXT, port INTEGER, note TEXT, ord INTEGER,
-  started_at INTEGER, ended_at INTEGER);
+  started_at INTEGER, ended_at INTEGER, clarity TEXT);
 CREATE TABLE IF NOT EXISTS pool_modules (
   module TEXT PRIMARY KEY, title TEXT, kind TEXT, state TEXT NOT NULL DEFAULT 'WAIT', tag TEXT, ord INTEGER);
 """
@@ -88,6 +88,9 @@ def connect(root):
     db.executescript(SCHEMA)
     if "design_at" not in {r[1] for r in db.execute("PRAGMA table_info(pool_modules)")}:  # board.db cũ
         db.execute("ALTER TABLE pool_modules ADD COLUMN design_at INTEGER")
+        db.commit()
+    if "clarity" not in {r[1] for r in db.execute("PRAGMA table_info(pool)")}:
+        db.execute("ALTER TABLE pool ADD COLUMN clarity TEXT")
         db.commit()
     return db
 
@@ -286,8 +289,8 @@ def cmd_add(db, root, a):
         if not LABEL_RE.match(d):
             die(f"phụ thuộc '{d}' phải dạng M-<n>/T-<k> (hoặc M-DB/T-<k>)")
     n = db.execute("SELECT count(*) FROM pool").fetchone()[0]
-    db.execute("INSERT OR REPLACE INTO pool(label, task_id, module, title, deps, ord) VALUES(?,?,?,?,?,COALESCE((SELECT ord FROM pool WHERE label=?),?))",
-               (a.label, a.task_id, mod, a.title, a.deps or "", a.label, n + 1))
+    db.execute("INSERT OR REPLACE INTO pool(label, task_id, module, title, deps, clarity, ord) VALUES(?,?,?,?,?,?,COALESCE((SELECT ord FROM pool WHERE label=?),?))",
+               (a.label, a.task_id, mod, a.title, a.deps or "", a.clarity, a.label, n + 1))
     db.commit()
     print(f"Đã thêm {a.label} ({a.task_id})" + (f", chờ {a.deps}" if a.deps else ""))
 
@@ -1391,6 +1394,7 @@ def main(argv=None):
     m.add_argument("module"), m.add_argument("--kind"), m.add_argument("--state"), m.add_argument("--title")
     ad = sp.add_parser("add")
     ad.add_argument("label"), ad.add_argument("--task-id", required=True), ad.add_argument("--title", required=True), ad.add_argument("--deps")
+    ad.add_argument("--clarity", choices=["RÕ", "VỪA", "NHIỀU"], help="yêu cầu rõ tới đâu: NHIỀU = team phải đoán nhiều điểm nghiệp vụ")
     sp.add_parser("fill"), sp.add_parser("status"), sp.add_parser("resume")
     s = sp.add_parser("set")
     s.add_argument("label"), s.add_argument("state"), s.add_argument("--note")

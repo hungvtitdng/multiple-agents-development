@@ -408,5 +408,33 @@ bm.begin_agent(_db, R, RR, tmp)
 check("gọi lại sau DONE (không treo): đếm về 0", bm.run_row(_db, R, RR, _run)["retries"] == 0)
 _db.close()
 
+import json
+import sqlite3
+
+A = "20261201-ask"
+
+
+def flags_of(task):
+    c = sqlite3.connect(ENV["AGENT_TEAM_BOARD_DB"])
+    out = sorted(x[0] for x in c.execute("SELECT flag FROM flags WHERE task=?", (task,)))
+    c.close()
+    return out
+
+
+check("flag BLOCKED bật", run("flag", A, "BLOCKED", "--note", "thiếu quyền")[0] == 0 and flags_of(A) == ["BLOCKED"])
+check("flag lạ bị từ chối", run("flag", A, "XYZ")[0] != 0)
+run("ask", A, "--q", "Hoàn tiền trong mấy ngày?", "--suggest", "7 ngày", "--level", "CAO")
+run("ask", A, "--assumption", "--q", "Làm tròn tiền", "--suggest", "làm tròn xuống")
+out = run("asks", A)[1]
+check("asks: 2 dòng chờ trả lời", out.count("CHỜ TRẢ LỜI") == 2 and "[câu hỏi · CAO]" in out and "[giả định]" in out)
+check("ask tự bật cờ ASK + ASSUMPTION", flags_of(A) == ["ASK", "ASSUMPTION", "BLOCKED"])
+check("answer không --text: theo đề xuất, tắt cờ ASK", "7 ngày" in run("answer", A, "1")[1] and flags_of(A) == ["ASSUMPTION", "BLOCKED"])
+check("answer giả định có --text: Sai, tắt cờ ASSUMPTION",
+      "Sai: làm tròn lên" in run("answer", A, "2", "--text", "làm tròn lên")[1] and flags_of(A) == ["BLOCKED"])
+rows = json.loads(run("asks", A, "--json")[1])
+check("asks --json: đủ câu trả lời", [r["answer"] for r in rows] == ["7 ngày", "Sai: làm tròn lên"] and rows[1]["kind"] == "assumption")
+check("answer câu không có bị từ chối", run("answer", A, "9")[0] == 1)
+check("flag --off tắt cờ", run("flag", A, "BLOCKED", "--off")[0] == 0 and flags_of(A) == [])
+
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

@@ -119,6 +119,15 @@ check("--json: schema 1, task, bước, % theo giai đoạn", j["schema"] == 1 a
       and cur["steps"][1]["state"] == "doing" and 0 <= cur["percent"] <= 100 and j["pool"] == [])
 check("--json: agent + số lần gọi lại", cur["agents"][0]["role"] == "backend-dev" and cur["agents"][0]["retries"] == 1)
 check("--json: cổng còn thiếu là list", isinstance(cur["gate_missing"], list))
+db.executescript("""
+CREATE TABLE flags (task TEXT, flag TEXT, note TEXT, created_at INTEGER);
+CREATE TABLE asks (task TEXT, n INTEGER, kind TEXT, level TEXT, question TEXT, suggest TEXT, answer TEXT, created_at INTEGER, answered_at INTEGER);
+INSERT INTO flags VALUES('T-7','ASK','1 chờ trả lời',1);
+INSERT INTO asks VALUES('T-7',1,'question','CAO','Hoàn tiền?','7 ngày',NULL,1,NULL);
+""")
+db.commit()
+cur = json.loads(subprocess.run([sys.executable, SCRIPT, "--json"], capture_output=True, text=True, cwd=d).stdout)["current"]
+check("--json: cờ + câu hỏi của task", cur["flags"][0]["flag"] == "ASK" and cur["asks"][0]["suggest"] == "7 ngày" and cur["asks"][0]["answer"] is None)
 db.execute("UPDATE plan_steps SET state='done' WHERE n=2"); db.commit()
 check("chưa bước nào đang chạy: bước tiếp 3/4", "bước tiếp 3/4: Khung R-54" in run()[1])
 db.execute("UPDATE plan_steps SET state='done'"); db.commit()
@@ -222,6 +231,11 @@ if cur:
 check("mọi dòng trong 1 bảng cùng độ rộng hiển thị (có ✅ ⏳ tiếng Việt)", groups and all(len({_w(l) for l in g}) == 1 for g in groups))
 open(APP, "a").write("| M-2 | Báo cáo | | M-1 | | | | BLOCKED (chờ owner Q-3) |\n")
 check("module BLOCKED hiện ⛔ Chặn", "⛔ Chặn" in run()[1])
+
+os.makedirs(os.path.join(d, "docs", "agent-tasks", "T-6"))
+open(os.path.join(d, "docs", "agent-tasks", "T-6", "TASK.md"), "w").write("# T-6\n\n| | |\n|---|---|\n| Branch | `task/T-6` |\n| Trạng thái | DONE |\n")
+j = json.loads(subprocess.run([sys.executable, SCRIPT, "--json"], capture_output=True, text=True, cwd=d).stdout)
+check("--json: task DONE kèm branch, chưa push", j["done"] == [{"task": "T-6", "branch": "task/T-6", "head": "", "pushed": False}])
 
 print(f"\n{total - fail}/{total} PASS")
 sys.exit(1 if fail else 0)

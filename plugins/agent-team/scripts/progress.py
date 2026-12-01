@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import time
 
@@ -646,6 +647,32 @@ def agent_rows(root, task):
     return [{k: r[k] for k in keys if k in r.keys()} for r in rows]
 
 
+def board_rows(root, sql, args):
+    try:
+        db = sqlite3.connect(f"file:{os.path.join(root, '.agent-team', 'board.db')}?mode=ro", uri=True, timeout=2)
+        db.row_factory = sqlite3.Row
+        rows = [dict(r) for r in db.execute(sql, args)]
+        db.close()
+        return rows
+    except sqlite3.Error:
+        return []
+
+
+def done_tasks(root):
+    out = []
+    for p in sorted(glob.glob(os.path.join(root, "docs", "agent-tasks", "*", "TASK.md"))):
+        text = read(p)
+        if not re.search(r"(?m)^\|\s*Trạng thái\s*\|\s*DONE\b", text):
+            continue
+        task = os.path.basename(os.path.dirname(p))
+        m = re.search(r"(?m)^\|\s*Branch\s*\|\s*`([^`\s]+)`", text)
+        branch = m.group(1) if m else f"task/{task}"
+        rev = lambda ref: subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", ref], capture_output=True, text=True).stdout.strip()
+        head = rev(branch)
+        out.append({"task": task, "branch": branch, "head": head, "pushed": bool(head) and rev(f"origin/{branch}") == head})
+    return out
+
+
 def task_obj(root):
     st = state(root)
     if not st or not st[1]:
@@ -657,7 +684,9 @@ def task_obj(root):
             "percent": lo + (hi - lo) * done // len(steps) if steps else lo,
             "gate_missing": [k for k in gate_for(stage, text) if not field(text, k)],
             "steps": [{"n": i, "title": x[0], "state": x[1], "role": x[2]} for i, x in enumerate(steps, 1)],
-            "agents": agent_rows(root, task)}
+            "agents": agent_rows(root, task),
+            "flags": board_rows(root, "SELECT flag, note, created_at FROM flags WHERE task=? ORDER BY created_at", (task,)),
+            "asks": board_rows(root, "SELECT * FROM asks WHERE task=? ORDER BY n", (task,))}
 
 
 def pool_rows(root):
@@ -675,7 +704,7 @@ def pool_rows(root):
 
 
 def progress_json(root):
-    return {"schema": 1, "generated_at": int(time.time()), "current": task_obj(root), "pool": pool_rows(root),
+    return {"schema": 1, "generated_at": int(time.time()), "current": task_obj(root), "pool": pool_rows(root), "done": done_tasks(root),
             "side": [x for x in (task_obj(d) for d in side_dirs(root)) if x]}
 
 
