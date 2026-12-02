@@ -291,8 +291,10 @@ def check(root, gate=False):
         why.append("chưa có màn S-n")
     add("screens.md: màn + mockup", why)
 
+    own_mockup = first_word(fields(read(root, status_name(root)) or "").get("Mockup", "")) == "CÓ"
+
     # 10b. responsive: mọi wireframe có tab Mobile
-    if responsive(root):
+    if responsive(root) and not own_mockup:
         why = []
         for s, r in screens.items():
             mk = os.path.join(root, P, "design", os.path.basename(clean(col(r, "mockup"))))
@@ -301,7 +303,7 @@ def check(root, gate=False):
         add("responsive: wireframe có tab Mobile", why)
 
     # 10c. prototype bấm được: index.html + link giữa các màn không hỏng
-    if screens:
+    if screens and not own_mockup:
         why = []
         ddir = os.path.join(root, P, "design")
         idx = read_raw(os.path.join(ddir, "index.html"))

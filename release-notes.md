@@ -1,3 +1,12 @@
+# Release notes - 02/12/2026 (v0.55.0 - App Mode chỉ hỏi QnA, dùng mockup có sẵn)
+
+## Thay đổi
+- `/agent-team:app <logic> --qna-only <link artifact mockup> ...`: không vẽ mockup, tải mockup từ artifact vào `docs/product/design/`, chỉ sinh form QnA rồi dừng sau khi owner chốt logic.
+- `gap-check.py`: `APP.md` có `- Mockup: CÓ SẴN` thì bỏ kiểm tab Mobile, `index.html`, bảng hướng dẫn.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 01/12/2026 (v0.54.1 - dọn DB riêng khi tắt ngang)
 
 ## Thay đổi

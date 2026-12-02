@@ -106,6 +106,8 @@ check("không có screens.md -> thiếu", (code, bad(rows, "screens")), (1, True
 code, rows = run(fresh({"APP.md": GOOD["APP.md"].replace("APPROVED", "TODO")}), "--gate")
 check("--gate: owner chưa duyệt -> thiếu", (code, bad(rows, "APP.md")), (1, True))
 check("không --gate: bỏ qua APP.md", run(fresh({"APP.md": "- Owner duyệt: TODO\n"}))[0], 0)
+code, rows = run(fresh({"APP.md": GOOD["APP.md"] + "- Mockup: CÓ SẴN https://claude.ai/artifact/x\n"}, drop=("design/index.html",)))
+check("mockup có sẵn: bỏ kiểm index.html", (code, bad(rows, "prototype")), (0, False))
 
 # ---- responsive: wireframe có tab Mobile ----
 MOB = '<button data-s="mobile">Mobile</button><aside class="guide"></aside>'

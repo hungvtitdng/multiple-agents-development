@@ -1,6 +1,6 @@
 ---
 description: Lead dựng cả app từ 1 ý tưởng - gom mọi câu hỏi vào 1 form (mục A owner, mục B dev; mỗi câu 1 đề xuất của team), chốt logic, rồi wireframe, chia module và build từng module bằng /agent-team:task.
-argument-hint: <ý tưởng app>
+argument-hint: <ý tưởng app> [--qna-only <link artifact mockup> ...]
 model: opus
 ---
 
@@ -92,6 +92,13 @@ Chép KB + báo cáo audit của hệ thống cũ (`docs/` của repo cũ, dựn
 - **Săn gap (A4):** thêm 1 kiểm: mọi dòng `legacy-map.md` có Quyết định; dòng `GIỮ` / `ĐỔI` có R-n tồn tại trong `requirements.md`. Thiếu → gap.
 - **Chia module (A5):** thêm 1 module số cuối (trước M-E2E) "Chuyển dữ liệu": `solution-architect` viết `docs/database/legacy-data-map.md` (**mỗi** bảng / cột cũ 1 dòng: `CHUYỂN | GỘP | BỎ` + quy tắc đổi; dữ liệu dư thừa (bảng / cột không còn dùng, bản ghi mồ côi, trùng, rác test) → `BỎ` kèm lý do + số dòng, owner duyệt danh sách `BỎ` trong form; không xoá gì ở DB cũ, DB cũ giữ nguyên làm bản lưu chỉ đọc), script chuyển chạy lại được nhiều lần, có đếm đối chiếu số dòng cũ / mới. **Chỉ chạy trên bản sao DB cũ**; chạy trên DB thật + kế hoạch cắt là việc user duyệt và tự bấm.
 - **Báo cáo (mục 12):** thêm số dòng `GIỮ / ĐỔI / BỎ` + kết quả chạy thử chuyển dữ liệu.
+
+## 0d. Chế độ QnA (`--qna-only`: mockup có sẵn trên artifact)
+Owner đã có logic + mockup, chỉ cần form hỏi. Luồng: A0 → A1 → A2 → A3 → **lấy mockup có sẵn** → A4 → form → mục 7 → `gap-check.py --spec` → **DỪNG** (không A3a / A3b, không mục 8b, không chia module, không Phase B-D).
+- **Lấy mockup (bạn làm, agent không mở được link claude.ai):** mỗi link: `Artifact read` (url) → `Artifact list` scope `files` → `Artifact read` `paths` = mọi file, `out_dir` = `docs/product/design/<slug>/`, rồi chuyển trang chính thành `docs/product/design/mockup-<slug>.html` (nhiều artifact cùng tên `index.html` không đè nhau). Không sửa, không vẽ lại file đã tải. `APP.md`: `- Mockup: CÓ SẴN <link 1> <link 2>`.
+- **`ui-designer` chỉ đọc**, không vẽ: ghi `screens.md` (mỗi màn S-n trỏ tới file đã tải, nhiều màn chung 1 file được), đối chiếu `flows.md`. Bước thiếu màn / nút / trạng thái → Q-n `OWNER` có đề xuất, không tự vẽ thêm.
+- gap-check bỏ kiểm khung mockup (tab Mobile, `index.html`, bảng hướng dẫn) khi `Mockup: CÓ SẴN`; vẫn kiểm mỗi màn có file.
+- Báo cáo form: gửi kèm link artifact (không gửi thư mục `design/`).
 
 ## 1. Chuẩn bị
 1. Thư mục plugin: `find ~/.claude/plugins -type d -path "*agent-team" -exec test -f {}/scripts/gap-check.py \; -print | head -1` (dùng cho `catalog/`, `templates/product/`).
