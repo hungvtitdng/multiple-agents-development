@@ -19,6 +19,7 @@ A0 Intake → A1 Vấn đề + 12 góc nhìn → A2 Debate (team tự làm rõ) 
 PHASE B nền tảng (máy này)       M-0 khung project → M-DB nền dữ liệu (mọi bảng) → M-SKEL-BE (service theo model + hàm stub) ∥ M-SKEL-FE (chuyển mockup → code: component chung → mọi màn) + seeder + README → pool.py handoff
 PHASE C build module             APP_BUILD=auto: bạn điều phối hết trên 1 branch phiên (task song song trong worktree)
                                  APP_BUILD=manual: DỪNG sau B (push, PR); mỗi người `/agent-team:task M-n` nhận 1 module
+                                 APP_BUILD=fleet: bạn chỉ thiết kế + chia task từng module rồi đẩy task con lên board; máy khác nhận từng task
 PHASE D tích hợp                 M-E2E khi mọi module DONE: E2E mọi luồng × mọi VIEWPORTS, báo cáo cuối app
 ```
 Demo client: 🚀 1 mockup + form (mục 7) · 🚀 2 nhánh `demo-ui` khi M-SKEL-FE DONE · 🚀 3 nhánh `demo-full` khi M-E2E PASS (nhánh để staging deploy; agent không push `main` / `master` / `develop`).
@@ -189,6 +190,7 @@ Góp ý giao diện của owner trong form → `ui-designer` sửa `design-syste
 **Phase C (build module):**
 2. **`APP_BUILD=manual` (team):** mỗi người (máy riêng, `DEV_ID` trong `.claude/agent-team.local.config`) chạy `/agent-team:task M-<n>`: Lead của máy đó `pool.py claim M-<n>` (pull, kiểm phụ thuộc đã `DONE` trên nhánh gốc hoặc chỉ cần contract đã có, kiểm chưa ai nhận, tạo branch `task/YYYYMMDD-<DEV_ID>-m<n>`, ghi Người chạy, push ngay) → thiết kế module theo Loại → chia task → `pool.py` như dưới, **chỉ module đó** → `pool.py sync` + integration test → PR vào nhánh gốc (người review merge) → báo cáo → **dừng** (không tự nhận module khác). `pool.py claimable`: module nhận được / chờ / đã có người.
    **`APP_BUILD=auto`:** bạn làm mục 2b cho mọi module, trên 1 branch phiên.
+   **`APP_BUILD=fleet`** (board ngoài chia task cho nhiều máy): Phase B như thường (M-0, M-DB, M-SKEL-* chạy trên máy này). Phase C: `pool.py fill` chỉ mở **debate** module, không mở task code của module. Mỗi module: thiết kế + chia task (`pool.py add`, `--state SPLIT`) → commit + push tài liệu (`pool.py commit`) → `pool.py export M-<n> --design <TASK.md thiết kế của module>` (ghi `.agent-team/fleet/M-<n>.json`; file secret của máy có `FLEET_URL` + `FLEET_TOKEN` thì script đẩy lên board luôn; bạn không đọc file secret, không tự gọi API). Export lỗi → chạy lại lệnh đó. Hết module → báo cáo, **DỪNG** (không chạy task con, không Phase D: M-E2E cũng là task trên board).
 2b. **Điều phối (cả 2 chế độ): nhiều task chạy song song** (`task.md` mục 6c, script `pool.py`). 1 phiên = 1 branch `task/<task-id app>`; mỗi task 1 worktree + branch tạm, xong merge về branch phiên. Không dừng hỏi user, không bảo user gõ lệnh.
    ```
    Debate module (≤ MAX_DEBATE, mỗi debate 1 slot)  Thực thi (task + debate ≤ MAX_PARALLEL cả app)   Merge (lần lượt)

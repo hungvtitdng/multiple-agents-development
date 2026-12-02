@@ -20,6 +20,7 @@ Làm đúng playbook dưới đây. **Không hỏi lại user**, team tự bàn 
 5. Task dở dang từ phiên trước → dừng, dùng `/agent-team:resume <task-id>`.
 6. **Task con của module mới** (`$ARGUMENTS` = `docs/product/modules/<tên> T-<n>`, do `/agent-team:module` chia): TASK.md ghi `- Module: docs/product/modules/<tên>`; mục 0 = dòng T-n trong `MODULE.md` + các R-n của nó (chép nguyên văn). AC = AC của các R-n (owner đã duyệt, BA chi tiết hoá, không viết lại); workflow / mockup lấy từ `<thư mục module>/design/` sang `design/` của task. Đổi hành vi đã duyệt → câu OWNER qua form (`owner-form.py --dir=<thư mục module>`), không tự đổi. Task sửa phần cũ: chạy cả test hồi quy ghi ở bảng "Ảnh hưởng ngược". Xong: cập nhật cột Trạng thái của T-n.
 7. **Module của app (`$ARGUMENTS` = `M-<n>`, có `docs/product/APP.md`):** làm theo `app.md` Phase C. `APP_BUILD=manual` (team): bước đầu tiên `python3 .claude/agent-team/pool.py claim M-<n>` (từ chối → báo user lý do + `pool.py claimable`, dừng); xong module → PR, dừng. `M-E2E` = Phase D (chỉ khi mọi module khác DONE trên nhánh gốc).
+8. **Task con do board ngoài giao** (yêu cầu gốc có dòng `Loại: ĐÃ CHIA` + `Thiết kế module: <file>` + `Nhãn: M-<n>/T-<k>`): task lẻ trên branch `task/<task-id>` từ nhánh gốc, không dùng `pool.py fill`. Bỏ S1-S2: AC, file sẽ đụng, contract lấy ở dòng `T-<k>` của bảng "Chia task" trong file thiết kế. Không thấy file thiết kế trên nhánh gốc → `BLOCKED` (thiết kế chưa merge).
 
 ## 1. Phân loại task (ghi `- Loại:` + lý do vào TASK.md)
 | Loại | Ví dụ | Workflow | Thành viên |
@@ -155,6 +156,7 @@ Config không khai `ASK_LEVEL` và yêu cầu gốc không có dòng `Mức hỏ
 - **Giả định mức CAO:** mỗi cái thêm `$B ask <task-id> --assumption --q "<điểm chưa rõ>" --suggest "<team đã chọn>" --level CAO` (bật cờ `ASSUMPTION`, **không dừng task**). Trả lời `Sai: <cách đúng>` → xử lý như mục 11 "Client trả lời giả định" (GAP mục 7b).
 - **Người / hệ thống ngoài trả lời:** `$B answer <task-id> <n>` (theo đề xuất / giả định Đúng) hoặc `$B answer <task-id> <n> --text "<trả lời>"`.
 - **Cờ lý do dừng:** task `BLOCKED` → `$B flag <task-id> BLOCKED --note "<lý do + điều kiện tiếp tục>"`; Security Critical / High chưa xử lý được → `$B flag <task-id> SECURITY --note ".."`. Hết lý do → thêm `--off`.
+- **Cờ không dừng task** (hệ thống ngoài đọc): `CONFLICT` = rebase lên nhánh gốc bị conflict, bật khi dev đang gỡ, gỡ xong `--off` · `DOI_LOAI` = task loại Task mà to bằng cả module (chạm ≥ 3 màn hoặc phải chia ≥ 3 task con): bật kèm lý do, **dừng sau debate**, không tự đổi loại · `PHAI_DUYET` = cần người duyệt trước merge (Security mức vừa chưa sửa, còn giả định chưa xác nhận, có migration, thêm thư viện, chạm đăng nhập / quyền / tiền): bật kèm lý do, **không tự tắt**.
 - `progress.py --json` xuất `flags`, `asks` của task và `done` (task đã `DONE`: branch, commit, đã push chưa) cho hệ thống ngoài đọc.
 
 ## 6. S3-S6: Code, test, review, đóng
@@ -268,6 +270,13 @@ Lỗi thuộc sản phẩm của người khác → ghi vào kết quả giao l�
 - **Chỉ bạn (Lead) dùng git ghi** (commit, push, merge, tag, worktree); agent bị hook chặn. **Mỗi task 1 commit, 1 message** (`pool.py commit` tự squash nếu branch task có nhiều commit; đã push thì push lại bằng `git push --force-with-lease`, hook chỉ cho khi branch chưa merge vào nhánh gốc), làm ở S6 sau khi review `APPROVED` (mục 2 "Ít lượt gọi"): `pool.py commit <task-id> all "<mô tả task>"` → **một dòng** `[team] <task-id>: <mô tả>`. Trước đó không commit từng bước; sửa theo review cũng không commit riêng. Việc chưa commit vẫn nằm trên đĩa trong worktree: resume đọc `git status` + `git diff`. Không body, không Co-authored-by/Signed-off-by (hook chặn). Board và `docs/` commit cùng repo chính.
 - Push: `git push -u origin task/<task-id>` (`PUSH=0` hoặc `AUTO_PUSH=false`: không push, báo user branch nằm ở máy). Quy tắc này áp dụng cho mọi lần push trong `task`, `module`, `app`, `fix`. Nhiều repo: commit/push trong từng repo (`git -C ../FrontEnd push -u origin task/<task-id>`), mỗi repo chỉ commit file của repo đó.
 - Không push/merge vào main/develop, không force push, không rewrite lịch sử, không tạo PR, không xoá branch. Hook chặn commit / push có secret, `.env*`, key, dump DB. `.env*` được xem / sửa, không in giá trị KEY ra chat / board.
+- **Kiểm trước merge (hệ thống ngoài gọi khi tới lượt merge):** `pool.py merge-check [--onto <nhánh>]` trên branch task đã commit → nhánh gốc có code mới thì rebase, in JSON `result` + `onto_commit` (commit đã rebase lên, hệ thống ngoài so với nhánh gốc hiện tại):
+  | `result` | Vì | Làm gì |
+  |---|---|---|
+  | `MERGE_NGAY` | nhánh gốc không đổi, hoặc code mới không liên quan | push `--force-with-lease`, báo merge được |
+  | `CAN_IT` | cùng file / cùng thư mục / migration sửa, xoá (`reasons`) | chạy `INTEGRATION_CMD` (trống: `TEST_CMD` + E2E phần task chạm). PASS → push; FAIL → về S3 sửa, kiểm lại |
+  | `CAN_REVIEWER` | file dùng chung (`SHARED_PATHS`) có dòng bị sửa / xoá (`review_files`) | `code-reviewer` chỉ đọc diff các file đó + diff của task, trả `CAN_IT` / `KHONG_CAN_IT` + lý do `file:dòng`; không chắc → `CAN_IT`. Ghi `- Kiểm trước merge:` vào TASK.md |
+  | `CONFLICT` | rebase conflict (đã `--abort`) | cờ `CONFLICT`, dev rebase + gỡ trong worktree, kiểm lại; không gỡ được → `BLOCKED` |
 
 ## 10. Báo cáo cho user (cuối cùng)
 **Task thuộc app / module** (`M-<n>` của `docs/product/APP.md`, hoặc TASK.md có `- Module:`): đóng xong **không dừng**. Báo 3-5 dòng rồi tự chạy module / task con kế theo bảng (`app.md` mục 10.2) tới hết hoặc tới điểm dừng. Báo cáo đầy đủ dưới đây chỉ ở cuối cùng.

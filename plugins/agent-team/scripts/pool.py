@@ -22,6 +22,8 @@ Team (Phase B / C):
   claim <M-n>     nhận module: branch task/YYYYMMDD-<DEV_ID>-m<n> từ origin/BASE_BRANCH, ghi Người chạy, push
   reconcile       dọn clone / khoá sót khi phiên tắt ngang; task có branch đã nằm trong branch phiên (user merge tay) → DONE + dọn worktree
   sync            đồng bộ origin/BASE_BRANCH vào branch hiện tại (conflict → --abort, báo file)
+  export <M-n> --design <file thiết kế>  APP_BUILD=fleet: task con → .agent-team/fleet/<M-n>.json + đẩy lên board (FLEET_URL, FLEET_TOKEN trong file secret)
+  merge-check [--onto <nhánh>]  trước merge: rebase lên nhánh đích, JSON MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT
   status | resume
 """
 import argparse
@@ -34,6 +36,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import urllib.request
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS pool (
@@ -235,7 +238,7 @@ def plan_fill(db, root):
         if (miss or mdb_open) and m not in ("M-0", "M-DB"):
             continue
         skel_wait = skel_open and m not in ("M-0", "M-DB") and not m.startswith("M-SKEL")
-        if st in ("SPLIT", "DESIGN") and not skel_wait:
+        if st in ("SPLIT", "DESIGN") and not skel_wait and not (fleet(root) and not foundation(m)):
             for r in db.execute("SELECT * FROM pool WHERE module=? ORDER BY ord", (m,)):
                 if free > 0 and is_ready(db, r, root):
                     start_t.append(r)
@@ -247,6 +250,47 @@ def plan_fill(db, root):
                 start_d.append(m)
                 free -= 1
     return start_t, start_d, wait_d
+
+
+def fleet(root):
+    return cfg(root, "APP_BUILD", "auto").lower() == "fleet"
+
+
+def foundation(m):
+    return m in ("M-0", "M-DB") or m.startswith("M-SKEL")
+
+
+def cmd_export(db, root, a):
+    """APP_BUILD=fleet: task con của 1 module → .agent-team/fleet/<M-n>.json, có FLEET_URL + FLEET_TOKEN thì đẩy lên board."""
+    rows = db.execute("SELECT * FROM pool WHERE module=? ORDER BY ord", (a.module,)).fetchall()
+    if not rows:
+        die(f"{a.module} chưa có task (pool.py add)")
+    if not os.path.isfile(os.path.join(root, a.design)):
+        die(f"không thấy file thiết kế {a.design}")
+    data = {"parent": os.environ.get("FLEET_TASK_ID", ""), "module": a.module, "design": a.design,
+            "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1],
+            "tasks": [{"label": r["label"], "task_id": r["task_id"], "title": r["title"], "clarity": r["clarity"] or "",
+                       "deps": [x.strip() for x in (r["deps"] or "").split(",") if x.strip()]} for r in rows]}
+    path = os.path.join(root, ".agent-team", "fleet", f"{a.module}.json")
+    rel = os.path.relpath(path, root)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    body = json.dumps(data, ensure_ascii=False, indent=2)
+    open(path, "w", encoding="utf-8").write(body + "\n")
+    env = ticket_env(root)
+    url, token = env.get("FLEET_URL", "").rstrip("/"), env.get("FLEET_TOKEN", "")
+    if not (url and token):
+        print(f"Đã ghi {rel} ({len(rows)} task). Chưa có FLEET_URL + FLEET_TOKEN trong file secret của máy: chưa đẩy lên board")
+        return
+    req = urllib.request.Request(f"{url}/api/machine/subtasks", data=body.encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as res:
+            res.read()
+    except OSError as e:
+        die(f"đẩy {a.module} lên board lỗi: {e} (file còn ở {rel}, chạy lại pool.py export {a.module} --design {a.design})")
+    db.execute("UPDATE pool SET note='fleet' WHERE module=?", (a.module,))
+    db.commit()
+    print(f"Đã đẩy {len(rows)} task của {a.module} lên board")
 
 
 def max_parallel(root):
@@ -809,6 +853,53 @@ def gc_orphans(db, root):
         os.remove(lock)
         out.append(".agent-team/merging")
     return out
+
+
+DESTRUCTIVE_RE = re.compile(r"(?i)\b(drop|remove|rename|change)[_a-z]*\b")
+
+
+def under(path, prefixes):
+    return any(path == x or path.startswith(x.rstrip("/") + "/") for x in prefixes)
+
+
+def cmd_merge_check(db, root, a):
+    """Trước merge: nhánh đích có code mới → rebase, rồi kết luận MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT."""
+    onto = a.onto or cfg(root, "BASE_BRANCH", "develop")
+    if git(root, "status", "--porcelain", "--untracked-files=no")[1]:
+        die("merge-check: còn thay đổi chưa commit (pool.py commit trước)")
+    git(root, "fetch", "-q", "origin", onto)
+    ref = f"origin/{onto}" if not git(root, "rev-parse", "--verify", "-q", f"origin/{onto}")[0] else onto
+    target, base = git(root, "rev-parse", ref)[1], git(root, "merge-base", "HEAD", ref)[1]
+    out = {"result": "MERGE_NGAY", "onto": onto, "onto_commit": target, "reasons": [], "review_files": []}
+
+    def done():
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+
+    if base == target:
+        return done()
+    names = lambda x, y, *f: [l for l in git(root, "diff", "--name-only", *f, x, y)[1].splitlines() if l]
+    mine, theirs = set(names(base, "HEAD")), names(base, target)
+    if git(root, "rebase", ref)[0]:
+        out["result"], out["reasons"] = "CONFLICT", git(root, "diff", "--name-only", "--diff-filter=U")[1].splitlines() or ["rebase lỗi"]
+        git(root, "rebase", "--abort")
+        return done()
+    shared = cfg(root, "SHARED_PATHS", "").split()
+    mig = cfg(root, "MIGRATION_PATHS", "").split()
+    dirs = {os.path.dirname(f) for f in mine if not under(f, shared)}
+    added = set(names(base, target, "--diff-filter=A"))
+    for f in theirs:
+        if f in mine:
+            out["reasons"].append(f"cùng file: {f}")
+        elif under(f, mig):
+            if DESTRUCTIVE_RE.search(git(root, "diff", "-U0", base, target, "--", f)[1]):
+                out["reasons"].append(f"migration sửa / xoá: {f}")
+        elif under(f, shared):
+            if f not in added and git(root, "diff", "--numstat", base, target, "--", f)[1].split("\t")[1:2] != ["0"]:
+                out["review_files"].append(f)
+        elif f not in added and os.path.dirname(f) in dirs:
+            out["reasons"].append(f"cùng thư mục: {f}")
+    out["result"] = "CAN_IT" if out["reasons"] else "CAN_REVIEWER" if out["review_files"] else "MERGE_NGAY"
+    done()
 
 
 def cmd_reconcile(db, root, a):
@@ -1439,6 +1530,10 @@ def main(argv=None):
     bt.add_argument("ids", nargs="*"), bt.add_argument("--base")
     bt.add_argument("--mine", action="store_true", help="lấy danh sách ticket bằng TICKET_LIST_CMD"), bt.add_argument("--dry", action="store_true", help="chỉ in danh sách, không mở phiên")
     bt.add_argument("--watch", action="store_true"), bt.add_argument("--interval", type=int, default=60)
+    ex = sp.add_parser("export", help="APP_BUILD=fleet: ghi task con của 1 module ra JSON và đẩy lên board")
+    ex.add_argument("module"), ex.add_argument("--design", required=True)
+    mc = sp.add_parser("merge-check", help="trước merge: rebase lên nhánh đích, in JSON MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT")
+    mc.add_argument("--onto")
     w = sp.add_parser("wait")
     w.add_argument("--interval", type=int, default=30), w.add_argument("--max", type=int, default=540)
     a = p.parse_args(argv)

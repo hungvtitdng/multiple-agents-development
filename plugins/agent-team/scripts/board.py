@@ -9,7 +9,7 @@ Lead:  team <task> --roles a,b | open <task> <S#> <R#> [--roles a,b] [--goal "..
 Role:  post <task> --role <role> [--reply ID] [--mention a,b] [--body ".." | stdin]
        unblock <task> --role r   (user cho gọi lại agent đã treo quá MAX_RETRY lần)
 Cờ + hỏi (mức hỏi, task.md mục 5b; progress.py --json xuất `flags`, `asks`):
-       flag <task> BLOCKED|SECURITY [--note "lý do"] [--off]
+       flag <task> BLOCKED|SECURITY|CONFLICT|DOI_LOAI|PHAI_DUYET [--note "lý do"] [--off]
        ask <task> --q "câu hỏi" --suggest "đề xuất" [--level CAO] [--assumption]   (tự bật cờ ASK / ASSUMPTION)
        answer <task> <n> [--text "trả lời"]   (không --text: theo đề xuất / giả định Đúng; giả định có --text: Sai)
        asks <task> [--json]
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS asks (
   task TEXT NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, level TEXT, question TEXT NOT NULL, suggest TEXT NOT NULL,
   answer TEXT, created_at INTEGER NOT NULL, answered_at INTEGER, PRIMARY KEY(task, n));
 """
-FLAGS = ("BLOCKED", "SECURITY", "ASK", "ASSUMPTION")
+FLAGS = ("BLOCKED", "SECURITY", "ASK", "ASSUMPTION", "CONFLICT", "DOI_LOAI", "PHAI_DUYET")
 OPEN_STATUS = ("open", "voting")
 _P = r"^\s*(?:[-*]\s*)?"
 KW = [
