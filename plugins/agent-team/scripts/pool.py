@@ -280,6 +280,10 @@ def fleet_base(root):
 
 def fleet_write(root, name, cards):
     project_dir = os.environ.get("FLEET_PROJECT_DIR", "")
+    if project_dir and git(root, "status", "--porcelain")[1]:
+        die("còn file chưa commit: commit + push logic, mockup, thiết kế trước khi đưa thẻ lên board (máy khác kéo về mới có)")
+    if project_dir and git(root, "rev-list", "--count", "HEAD", "--not", "--remotes")[1] != "0":
+        die("branch chưa push: push logic, mockup, thiết kế trước khi đưa thẻ lên board (máy khác kéo về mới có)")
     out_dir = os.path.join(project_dir, ".fleet", "tasks") if project_dir else os.path.join(root, ".agent-team", "fleet")
     path = os.path.join(out_dir, name)
     os.makedirs(out_dir, exist_ok=True)

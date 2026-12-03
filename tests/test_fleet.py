@@ -71,7 +71,13 @@ check("mỗi phần tử là 1 task đủ thông tin, module chỉ là nhãn",
       == [("task", "20261202-m1-t1", "Auth API", "M-1", "M-1/T-1", [], "RÕ", "docs/m1.md", "task/20261202-app"),
           ("task", "20261202-m1-t2", "Màn đăng nhập", "M-1", "M-1/T-2", ["M-1/T-1"], "", "docs/m1.md", "task/20261202-app")])
 proj = os.path.dirname(d)
-code, out = run("export", "M-1", "--design", "docs/m1.md", env={"FLEET_TASK_ID": "A-7", "FLEET_PROJECT_DIR": proj})
+fleet_env = {"FLEET_TASK_ID": "A-7", "FLEET_PROJECT_DIR": proj}
+check("có fleet: còn file chưa commit thì không đưa thẻ lên board", run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)[0] == 1)
+sh("git", "add", "."), sh("git", "commit", "-qm", "thiết kế M-1")
+check("có fleet: branch chưa push thì không đưa thẻ lên board", "chưa push" in run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)[1])
+sh("git", "init", "-q", "--bare", os.path.join(proj, "origin.git")), sh("git", "remote", "add", "origin", os.path.join(proj, "origin.git"))
+sh("git", "push", "-q", "origin", "HEAD")
+code, out = run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)
 data = json.load(open(os.path.join(proj, ".fleet", "tasks", "tasks-M-1.json")))
 check("có fleet: file nằm ở thư mục dự án, task tự mang dự án + repo + thẻ cha",
       {(t["project"], t["repo_dir"], t["parent"]) for t in data} == {(os.path.basename(proj), os.path.basename(d), "A-7")})
@@ -116,7 +122,8 @@ out = run("fill")[1]
 check("auto: cùng dữ liệu thì fill mở thiết kế module", "M-3" in out)
 check("fill xếp module ưu tiên Cao trước module Thấp", "M-4" in out and out.index("M-4") < out.index("M-3"))
 cfg("APP_BUILD=fleet\n")
-code, out = run("export", "modules", env={"FLEET_TASK_ID": "A-7", "FLEET_PROJECT_DIR": proj})
+sh("git", "add", "."), sh("git", "commit", "-qm", "tài liệu app"), sh("git", "push", "-q", "origin", "HEAD")
+code, out = run("export", "modules", env=fleet_env)
 data = json.load(open(os.path.join(proj, ".fleet", "tasks", "modules.json")))
 check("có fleet: thẻ module nằm ở thư mục dự án, mang thẻ cha", {(m["project"], m["parent"]) for m in data} == {(os.path.basename(proj), "A-7")})
 

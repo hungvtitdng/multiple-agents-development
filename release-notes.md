@@ -6,8 +6,11 @@
 - `APP_BUILD=auto` / `manual`: vẫn ghi `modules.json` và `tasks-<M-n>.json` vào `.agent-team/fleet/`, Lead đọc file để làm tiếp.
 - `pool.py export M-<n>`: `--design` vẫn bắt buộc; `export modules` không cần.
 - File export: mọi thẻ module và task có `description`. Module: từng `R-n` chép từ `docs/product/requirements.md`. Task: dòng `T-k` của bảng "Chia task" trong file thiết kế. Thiếu → `pool.py export` từ chối và nêu tên.
-- Chạy dưới fleet (có biến `FLEET_TASK_ID`): `/agent-team:init` không hỏi người (lấy cấu hình dự án do board gửi, thiếu thì nhận diện từ repo, còn thiếu ghi `TODO`), commit + push + PR; `/agent-team:app` ghi câu hỏi form vào `<thư mục dự án>/.fleet/questions/` thay vì gửi file, nhận trả lời bằng `owner-form.py import <file .json>`; `/agent-team:task` tạo PR bằng `gh pr create` sau khi push, ghi url vào `.agent-team/pr`.
+- Chạy dưới fleet (có biến `FLEET_TASK_ID`): `/agent-team:init` không hỏi người (lấy cấu hình dự án do board gửi, thiếu thì nhận diện từ repo, còn thiếu ghi `TODO`), commit + push + PR; `/agent-team:task` tạo PR bằng `gh pr create` sau khi push, ghi url vào `.agent-team/pr`.
+- Fleet, hỏi đáp: `/agent-team:app` ghi câu hỏi form vào `<thư mục dự án>/.fleet/questions/` thay vì gửi file rồi dừng. Trả lời xong, board giao lại thẻ (máy bất kỳ) và task chạy lại từ đầu; yêu cầu gốc có khối `Đã hỏi và được trả lời:` thì gộp vào logic rồi debate lại trên bản đã gộp. Task thường: lượt chạy lại không hỏi thêm.
+- Fleet: thẻ App luôn kèm logic + link mockup (không vẽ mockup mới). `pool.py export` từ chối khi còn file chưa commit hoặc branch chưa push.
 - Hook: `CONFIG_APPROVED=ok` trong `.claude/agent-team.local.config` (hệ thống ngoài ghi) cũng tính là đã duyệt. Agent vẫn bị chặn tự ghi dòng này ở mọi file.
+- Task con do board giao: AC, file sẽ đụng lấy từ mô tả thẻ; file thiết kế chỉ để kế thừa phương án + duyệt bảo mật, không có thì task tự debate như task lẻ (không còn `BLOCKED` vì thiếu file thiết kế).
 - Thẻ module do board giao: việc phải làm lấy từ mô tả thẻ, không tra `APP.md` (`APP.md` chỉ là nguồn khi chạy tại máy). Thiếu mockup / schema / code khung trên nhánh gốc → `BLOCKED`.
 - `task.md`: task LỚN vẫn là 1 task (debate đầy đủ), bỏ chữ "chia task" ở dòng LỚN. Chia task con chỉ có ở module.
 - Bảng Module trong `APP.md` thêm cột `Ưu tiên` (`Cao` / `Thường` / `Thấp`, trống = `Thường`): `pool.py fill` cấp slot theo cột này rồi mới theo thứ tự dòng; file export thêm trường `priority`. App đang chạy: thêm cột vào bảng nếu muốn dùng, không thêm thì chạy như cũ.

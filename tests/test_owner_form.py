@@ -164,17 +164,11 @@ open(csvp, "w", encoding="utf-8-sig").write(
 code, out = run("import", csvp, root2)
 check("import CSV (Google Sheet tải về)", code, 0)
 rootj = project()
-run("build", rootj)
-jsonp = os.path.join(rootj, "tra-loi.json")
-json.dump([{"id": "Q-1", "answer": "đồng ý"}, {"id": "Q-2", "answer": "Thu cọc 50%"}], open(jsonp, "w", encoding="utf-8"), ensure_ascii=False)
-code, outj = run("import", jsonp, rootj)
-check("import JSON (hệ thống ngoài gửi về): OK + góp ý, câu chưa trả lời vẫn chờ",
-      (code, "1 OK, 1 góp ý" in outj, "Thu cọc 50%" in row_of(doc(rootj, "questions.md"), "Q-2"), "CHỜ OWNER" in row_of(doc(rootj, "defaults.md"), "D-1")), (0, True, True, True))
 proj = os.path.dirname(rootj)
 r = subprocess.run([sys.executable, SCRIPT, "build", project()], capture_output=True, text=True, env={**os.environ, "FLEET_PROJECT_DIR": proj, "FLEET_TASK_ID": "A-7"})
 sent = json.load(open(os.path.join(proj, ".fleet", "questions", "A-7-v1.json"), encoding="utf-8"))
 check("build dưới fleet: ghi câu hỏi ra file cho tiến trình canh, kèm mã thẻ + đề xuất",
-      (r.returncode, sent["task"], sent["round"], {"id", "who", "question", "suggest"} <= set(sent["questions"][0]), "DỪNG chờ" in r.stdout), (0, "A-7", 1, True, True))
+      (r.returncode, sent["task"], sent["round"], {"id", "who", "question", "suggest"} <= set(sent["questions"][0]), "DỪNG." in r.stdout), (0, "A-7", 1, True, True))
 check("báo câu phải đề xuất lại", "Đề xuất lại (lượt sau): Q-2" in out, True)
 check("owner không đồng ý → ghi BA đề xuất lại", "BA đề xuất lại" in row_of(doc(root2, "questions.md"), "Q-2"), True)
 q, d = doc(root2, "questions.md"), doc(root2, "defaults.md")
