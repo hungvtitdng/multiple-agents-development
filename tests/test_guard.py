@@ -1194,6 +1194,38 @@ for desc, cmd, want in [("composer require trong worktree (vendor riêng): đư�
     fail += not ok
     print(f"{'PASS' if ok else 'FAIL'}  {desc}" + ("" if ok else f"  [{e.strip()[:150]}]"))
 
+# ---- v0.58.0: fleet — agent không tự đặt biến FLEET_*, đang chờ người thì không làm tiếp ----
+for desc, cmd, exp in [
+    ("fleet: tự đặt cờ OK chốt logic khi gọi lệnh bị chặn", "FLEET_LOGIC_OK=1 python3 .claude/agent-team/pool.py export modules", B),
+    ("fleet: export cờ OK bị chặn", "export FLEET_LOGIC_OK=1", B),
+    ("fleet: giả mã thẻ bị chặn", "env FLEET_TASK_ID=9 python3 x.py", B),
+    ("fleet: đọc biến thì được", "echo $FLEET_TASK_ID && python3 .claude/agent-team/pool.py export logic", OK),
+]:
+    check(desc, "Bash", {"command": cmd}, None, None, exp)
+
+
+def fleet_gate(desc, env, exp):
+    global fail, total
+    data = {"tool_name": "Bash", "tool_input": S3, "cwd": gp, "session_id": "s1"}
+    got = subprocess.run([sys.executable, GUARD], input=json.dumps(data), capture_output=True, text=True, env={**os.environ, **env}).returncode
+    fail += got != exp
+    total += 1
+    print(f"{'PASS' if got == exp else 'FAIL'}  gate: {desc}  (expect {exp}, got {got})")
+
+
+open(os.path.join(gp, "docs/agent-tasks/T1/TASK.md"), "w").write(OKS3)
+open(os.path.join(gp, ".agent-team", "stage"), "w").write("S2\n")
+os.makedirs(os.path.join(gp, "docs/agent-tasks/T1/board"), exist_ok=True)
+open(os.path.join(gp, "docs/agent-tasks/T1/board/SUMMARY.md"), "w").write("## S2\nxong\n")
+fleet_gate("fleet: không có gì chờ → sang S3", {"FLEET_TASK_ID": "T1"}, OK)
+bd_run("ask", "T1", "--q", "Hoàn tiền khi huỷ?", "--suggest", "Có", "--assumption", "--level", "CAO")
+fleet_gate("fleet: có giả định mức cao chưa trả lời → không được sang code", {"FLEET_TASK_ID": "T1"}, B)
+fleet_gate("không fleet: giả định chưa trả lời không chặn (như cũ)", {"FLEET_TASK_ID": ""}, OK)
+bd_run("answer", "T1", "1")
+bd_run("flag", "T1", "BLOCKED", "--note", "thiếu quyền")
+fleet_gate("fleet: đang BLOCKED → không làm tiếp", {"FLEET_TASK_ID": "T1"}, B)
+bd_run("flag", "T1", "BLOCKED", "--off")
+
 # ---- v0.44.0: CONFIG_APPROVED — user tự ghi ok mới được gọi agent ----
 ap = tempfile.mkdtemp()
 os.makedirs(os.path.join(ap, ".claude"))

@@ -68,9 +68,10 @@ check("task mang mô tả đủ cột của bảng Chia task, bỏ ô trống",
       [t["description"] for t in data] == ["Mô tả: API đăng nhập bằng email\nAC: AC-1: sai mật khẩu trả 401\nFile sẽ đụng: app/Http/Auth",
                                            "Mô tả: Màn đăng nhập\nAC: AC-2: có nút quên mật khẩu"])
 check("mỗi phần tử là 1 task đủ thông tin, module chỉ là nhãn",
-      [(t["type"], t["ref"], t["title"], t["module"], t["label"], t["deps"], t["clarity"], t["design"], t["branch"]) for t in data]
-      == [("task", "20261202-m1-t1", "Auth API", "M-1", "M-1/T-1", [], "RÕ", "docs/m1.md", "task/20261202-app"),
-          ("task", "20261202-m1-t2", "Màn đăng nhập", "M-1", "M-1/T-2", ["M-1/T-1"], "", "docs/m1.md", "task/20261202-app")])
+      [(t["type"], t["ref"], t["title"], t["module"], t["label"], t["deps"], t["clarity"], t["design"]) for t in data]
+      == [("task", "20261202-m1-t1", "M-1/T-1 Auth API", "M-1", "M-1/T-1", [], "RÕ", "docs/m1.md"),
+          ("task", "20261202-m1-t2", "M-1/T-2 Màn đăng nhập", "M-1", "M-1/T-2", ["M-1/T-1"], "", "docs/m1.md")])
+check("thẻ con không mang tên nhánh (board đặt nhánh cho từng thẻ)", all("branch" not in t for t in data))
 proj = os.path.dirname(d)
 fleet_env = {"FLEET_TASK_ID": "A-7", "FLEET_PROJECT_DIR": proj}
 code, out = run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)
@@ -85,6 +86,8 @@ sh("git", "push", "-q", "origin", "HEAD")
 code, out = run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)
 data = json.load(open(os.path.join(proj, ".fleet", "tasks", "tasks-M-1.json")))
 check("có fleet: thẻ task ghi link artifact + số trang mockup", [t["description"].splitlines()[-1] for t in data] == ["Mockup: N/A", f"Mockup: {MOCK}"])
+check("có fleet: mã thẻ con = mã thẻ cha + nhãn, phụ thuộc cũng ghi bằng mã đó (chạy lại không sinh thẻ trùng)",
+      [(t["ref"], t["deps"]) for t in data] == [("A-7/M-1/T-1", []), ("A-7/M-1/T-2", ["A-7/M-1/T-1"])])
 check("có fleet: file nằm ở thư mục dự án, task tự mang dự án + repo + thẻ cha",
       {(t["project"], t["repo_dir"], t["parent"]) for t in data} == {(os.path.basename(proj), os.path.basename(d), "A-7")})
 
@@ -112,15 +115,12 @@ open(os.path.join(d, "docs", "product", "requirements.md"), "w").write("""| R | 
 """)
 code, out = run("export", "modules")
 data = json.load(open(os.path.join(d, ".agent-team", "fleet", "modules.json")))
-check("module nền tảng chưa xong cũng là 1 thẻ module, không cần yêu cầu R",
-      (data[0]["module"], data[0]["deps"]) == ("M-SKEL-BE", []) and "Nền tảng của app" in data[0]["description"])
-check("module khác chờ thẻ nền tảng chưa xong", "M-SKEL-BE" in data[-1]["deps"])
-data = [{**m, "deps": [x for x in m["deps"] if x != "M-SKEL-BE"]} for m in data[1:]]
+check("module nền tảng không thành thẻ (code base do người setup sẵn)", "M-SKEL-BE" not in [m["module"] for m in data])
 check("thẻ module mang mô tả: dòng đầu là mã module, kèm loại, ưu tiên, phụ thuộc, từng yêu cầu",
       data[0]["description"] == "Module của app: M-2\nLoại: VỪA · Ưu tiên: Thường · Phụ thuộc: M-DB, M-3\nYêu cầu:\n"
       "- R-2: Yêu cầu: Thêm sản phẩm vào giỏ · Nguồn: B-1 · Vai trò: Khách · Màn: S-3 · AC: 2 AC")
 check("thẻ M-E2E liệt kê mọi yêu cầu", [l[:5] for l in data[-1]["description"].splitlines()[3:]] == ["- R-2", "- R-3", "- R-4"])
-check("export modules: mỗi module chưa xong 1 thẻ loại module, bỏ module đã DONE",
+check("export modules: mỗi module chưa xong 1 thẻ loại module, bỏ nền tảng và module đã DONE",
       [(m["type"], m["module"], m["module_title"], m["kind"], m["deps"]) for m in data]
       == [("module", "M-2", "Giỏ hàng", "VỪA", ["M-3"]), ("module", "M-3", "Sản phẩm", "NHẸ", []), ("module", "M-4", "Thanh toán", "NẶNG", []),
           ("module", "M-E2E", "E2E toàn app", "VỪA", ["M-2", "M-3", "M-4"])])
@@ -161,6 +161,7 @@ check("có fleet: thẻ module ghi link artifact + số trang của màn", MOCK 
 check("thẻ chỉ đính kèm file spec của màn nó đụng",
       {m["module"]: [(s["path"], "| Mua | Nút |" in s["content"]) for s in m["screens"]] for m in data if m["module"] in ("M-2", "M-3", "M-4")}
       == {"M-2": [("S-3.md", True)], "M-3": [], "M-4": [("S-4.md", True)]})
+check("có fleet: mã thẻ module = mã thẻ App + mã module", [(m["ref"], m["deps"]) for m in data if m["module"] == "M-2"] == [("A-7/M-2", ["A-7/M-3"])])
 check("có fleet: thẻ module nằm ở thư mục dự án, mang thẻ cha", {(m["project"], m["parent"]) for m in data} == {(os.path.basename(proj), "A-7")})
 
 print(f"\n{total - fail}/{total} passed")

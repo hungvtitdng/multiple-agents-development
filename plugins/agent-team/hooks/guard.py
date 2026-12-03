@@ -709,6 +709,11 @@ def check_config_approval(tool, ti, cwd):
         block("chỉ user được ghi CONFIG_APPROVED (duyệt cấu hình). Báo user tự sửa dòng đó trong .claude/agent-team.config")
 
 
+def check_fleet_flag(tool, ti):
+    if tool == "Bash" and re.search(r"\bFLEET_(LOGIC_OK|TASK_ID|PROJECT_DIR|MODULE)\s*=", str(ti.get("command") or "")):
+        block("biến FLEET_* do tiến trình canh của máy đặt (cờ OK chốt logic do người gắn trên board). Bạn không được tự đặt")
+
+
 def check_owner(path, cwd, role):
     """Chặn role ghi vào vùng của role khác."""
     mine = OWNER_ZONE.get(role)
@@ -864,6 +869,22 @@ def open_whys(root, task):
         import sqlite3
         db = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)
         n = db.execute("SELECT count(*) FROM whys WHERE task=? AND status IN ('open','voting')", (task,)).fetchone()[0]
+        db.close()
+        return n
+    except Exception:
+        return 0
+
+
+def fleet_waiting(root, task):
+    """Chạy dưới fleet: số câu hỏi / giả định chưa được người trả lời + cờ BLOCKED của task (0 nếu chưa có board)."""
+    p = os.path.join(root, ".agent-team", "board.db")
+    if not os.environ.get("FLEET_TASK_ID") or not os.path.isfile(p):
+        return 0
+    try:
+        import sqlite3
+        db = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)
+        n = db.execute("SELECT count(*) FROM asks WHERE task=? AND answer IS NULL", (task,)).fetchone()[0]
+        n += db.execute("SELECT count(*) FROM flags WHERE task=? AND flag='BLOCKED'", (task,)).fetchone()[0]
         db.close()
         return n
     except Exception:
@@ -1162,6 +1183,9 @@ def check_stage_change(new_stage, cwd):
         if not re.search(rf"(?m)^##\s+{cur}\b", text):
             miss.append(f"tóm tắt giai đoạn {cur} (mục `## {cur}` trong board/SUMMARY.md: quyết định, kết quả, việc còn mở) "
                         "- giai đoạn sau chỉ đọc tóm tắt, cần chi tiết thì query board")
+    if new_stage in ("S3", "S4", "S5", "S6") and fleet_waiting(root, os.path.basename(os.path.dirname(latest))):
+        miss.append("đang chờ người trả lời câu hỏi / giả định mức cao hoặc gỡ BLOCKED trên board: không làm tiếp. "
+                    "Có code thì commit + push, rồi DỪNG phiên")
     if new_stage == "S3":
         n = open_whys(root, os.path.basename(os.path.dirname(latest)))
         if n:
@@ -1588,6 +1612,7 @@ def main():
         sys.exit(0)
 
     check_config_approval(tool, ti, cwd)
+    check_fleet_flag(tool, ti)
 
     if tool in ("Agent", "Task") and not role:
         if not pool_active(cwd):  # điều phối nhiều task: danh sách bước nằm trong từng worktree

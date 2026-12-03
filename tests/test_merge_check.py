@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 POOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "agent-team", "scripts", "pool.py")
-ENV = {k: v for k, v in os.environ.items() if k != "AGENT_TEAM_BOARD_DB"}
+ENV = {k: v for k, v in os.environ.items() if k not in ("AGENT_TEAM_BOARD_DB", "FLEET_MODULE")}
 fail = total = 0
 
 
@@ -31,7 +31,7 @@ def commit(msg):
     sh("git", "add", "."), sh("git", "commit", "-qm", msg)
 
 
-def case(theirs, mine=(("app/order/a.txt", "mine\n"),), branch=None, msg="other"):
+def case(theirs, mine=(("app/order/a.txt", "mine\n"),), branch=None, msg="other", env=None):
     """Nhánh task sửa `mine`, develop sửa `theirs` sau khi task tách nhánh → kết quả merge-check."""
     sh("git", "switch", "-q", "develop"), sh("git", "switch", "-qc", branch or f"task/t{total}")
     for f, t in mine:
@@ -43,7 +43,7 @@ def case(theirs, mine=(("app/order/a.txt", "mine\n"),), branch=None, msg="other"
     if theirs:
         commit(msg)
     sh("git", "switch", "-q", branch or f"task/t{total}")
-    r = subprocess.run([sys.executable, POOL, "merge-check"], capture_output=True, text=True, cwd=d, env=ENV)
+    r = subprocess.run([sys.executable, POOL, "merge-check"], capture_output=True, text=True, cwd=d, env={**ENV, **(env or {})})
     out = json.loads(r.stdout)
     behind = sh("git", "rev-list", "--count", "HEAD..develop").strip()
     return out["result"], behind
@@ -69,6 +69,10 @@ check("migration xoá cột -> cần IT", case((("db/migrate/2_rm.txt", "remove_
 far = (("lib/x/far.txt", "x\n"),)
 check("cùng module (mã task trên nhánh đích) -> cần IT", case(far, branch="task/20261203-m1-t2", msg="20261203-m1-t1: API"), ("CAN_IT", "0"))
 check("module khác -> merge ngay", case((("lib/x/far2.txt", "x\n"),), branch="task/20261203-m1-t3", msg="20261203-m2-t1: API"), ("MERGE_NGAY", "0"))
+check("fleet: thẻ cùng module (nhãn M-1/T-n ở tiêu đề PR trên nhánh đích) -> cần IT",
+      case((("lib/y/far.txt", "x\n"),), branch="task/LP-9-dang-nhap", msg="LP-4: M-1/T-1 Auth API", env={"FLEET_MODULE": "M-1"}), ("CAN_IT", "0"))
+check("fleet: thẻ module khác -> merge ngay",
+      case((("lib/y/far2.txt", "x\n"),), branch="task/LP-10-gio-hang", msg="LP-4: M-1/T-1 Auth API", env={"FLEET_MODULE": "M-2"}), ("MERGE_NGAY", "0"))
 check("hai bên cùng đụng 1 bảng DB -> cần IT", case((("db/migrate/3_a.txt", "add_column :orders, :note\n"),), (("db/migrate/4_b.txt", "add_index :orders, :code\n"),)), ("CAN_IT", "0"))
 check("hai bên đụng 2 bảng khác nhau -> merge ngay", case((("db/migrate/5_a.txt", "create_table :coupons\n"),), (("db/migrate/6_b.txt", "create_table :refunds\n"),)), ("MERGE_NGAY", "0"))
 check("code mới import file task sửa -> cần IT", case((("lib/pay/charge.py", "from app.billing import invoice_total\n"),), (("app/billing/invoice_total.py", "x = 1\n"),)), ("CAN_IT", "0"))

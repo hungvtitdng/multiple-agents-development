@@ -228,6 +228,30 @@ check("side --done: còn file chưa commit (TASK.md) → không xoá", code != 0
 sh(sp, "git", "add", "docs"), sh(sp, "git", "commit", "-qm", "fix")
 code, out = run("side", "FIX-12", "--done")
 check("side --done: đã commit → xoá worktree (file riêng .agent-team bỏ qua)", not os.path.isdir(sp) and "xoá worktree" in out)
+code, out = run("side", "LP-01", "--branch", "task/LP-01-auth-register")
+lp = os.path.join(d, ".worktrees", "LP-01")
+check("side --branch: worktree theo mã thẻ, nhánh theo tên board đặt",
+      code == 0 and sh(lp, "git", "branch", "--show-current").strip() == "task/LP-01-auth-register")
+open(os.path.join(lp, "do.txt"), "w").write("dở\n")
+code, out = run("side", "LP-01", "--done", "--force", "--branch", "task/LP-01-auth-register")
+check("side --done --force: bỏ file dở, xoá worktree + nhánh ở máy",
+      not os.path.isdir(lp) and "task/LP-01-auth-register" not in sh(d, "git", "branch", "--format=%(refname:short)").split())
+fl = tempfile.mkdtemp()
+seed, bare, mine, other = (os.path.join(fl, x) for x in ("seed", "o.git", "mine", "other"))
+os.makedirs(os.path.join(seed, ".claude"))
+open(os.path.join(seed, ".claude", "agent-team.config"), "w").write("BASE_BRANCH=develop\n")
+open(os.path.join(seed, ".gitignore"), "w").write(".agent-team/\n.worktrees/\n")
+GIT = ("git", "-c", "user.email=t@t", "-c", "user.name=t")
+sh(seed, "git", "init", "-q", "-b", "develop"), sh(seed, "git", "add", "."), sh(seed, *GIT, "commit", "-qm", "init")
+sh(fl, "git", "clone", "-q", "--bare", seed, bare), sh(fl, "git", "clone", "-q", bare, mine), sh(fl, "git", "clone", "-q", bare, other)
+sh(other, "git", "checkout", "-qb", "task/LP-02-x"), sh(other, *GIT, "commit", "-q", "--allow-empty", "-m", "máy khác push"), sh(other, "git", "push", "-q", "origin", "task/LP-02-x")
+sh(other, "git", "checkout", "-q", "develop"), sh(other, *GIT, "commit", "-q", "--allow-empty", "-m", "develop mới"), sh(other, "git", "push", "-q")
+r = subprocess.run([sys.executable, POOL, "side", "LP-02", "--branch", "task/LP-02-x", "--fetch", "develop"], capture_output=True, text=True, cwd=mine, env=ENV)
+check("side --fetch: tự kéo origin, thư mục chính về nhánh gốc mới nhất, nhánh thẻ đã có trên origin thì làm tiếp trên đó",
+      r.returncode == 0 and "máy khác push" in sh(os.path.join(mine, ".worktrees", "LP-02"), "git", "log", "-1", "--format=%s")
+      and "develop mới" in sh(mine, "git", "log", "-1", "--format=%s"))
+r = subprocess.run([sys.executable, POOL, "side", "LP-03", "--branch", "task/LP-03-y", "--fetch", "khong-co"], capture_output=True, text=True, cwd=mine, env=ENV)
+check("side --fetch: không có nhánh gốc trên origin thì từ chối", r.returncode != 0 and "không kéo được" in r.stdout + r.stderr)
 
 # ---- v0.46.0: batch — nhiều task lẻ, mỗi task 1 phiên Claude nền ----
 fake = os.path.join(d, ".agent-team", "fake-claude.py")

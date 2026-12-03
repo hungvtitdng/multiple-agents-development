@@ -23,7 +23,7 @@ Team (Phase B / C):
   reconcile       dọn clone / khoá sót khi phiên tắt ngang; task có branch đã nằm trong branch phiên (user merge tay) → DONE + dọn worktree
   sync            đồng bộ origin/BASE_BRANCH vào branch hiện tại (conflict → --abort, báo file)
   export logic                           fleet: báo board "logic chờ duyệt" (đã push), người gắn cờ OK mới được export modules
-  export modules                         module của app chưa DONE (kể cả nền tảng) → modules.json: mỗi module 1 thẻ loại module
+  export modules                         module của app chưa DONE (trừ nền tảng) → modules.json: mỗi module 1 thẻ loại module
   export <M-n> --design <file thiết kế>  task con mang nhãn M-n → tasks-<M-n>.json
                                          file nằm ở <thư mục dự án>/.fleet/tasks/ (fleet: tiến trình canh gửi lên board) hoặc .agent-team/fleet/ (không fleet)
   merge-check [--onto <nhánh>]  trước merge: rebase lên nhánh đích, JSON MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT
@@ -265,7 +265,7 @@ def priority_rank(row):
 
 
 def fleet(root):
-    return cfg(root, "APP_BUILD", "auto").lower() == "fleet"
+    return bool(os.environ.get("FLEET_TASK_ID")) or cfg(root, "APP_BUILD", "auto").lower() == "fleet"
 
 
 def foundation(m):
@@ -276,7 +276,11 @@ def fleet_base(root):
     project_dir = os.environ.get("FLEET_PROJECT_DIR", "")
     repo_dir = os.path.relpath(os.path.realpath(root), os.path.realpath(project_dir)) if project_dir else ""
     return {"project": os.path.basename(project_dir), "repo_dir": "" if repo_dir == "." else repo_dir,
-            "parent": os.environ.get("FLEET_TASK_ID", ""), "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1]}
+            "parent": os.environ.get("FLEET_TASK_ID", "")}
+
+
+def card_ref(base, label, local):
+    return f"{base['parent']}/{label}" if base["parent"] else local
 
 
 def fleet_write(root, name, cards, kind="tasks"):
@@ -308,16 +312,14 @@ def table_rows(text, key_re):
 def module_description(root, x, reqs):
     ids = sorted(reqs, key=lambda r: int(r[2:])) if re.search(r"tất cả", x.get("Gồm R", ""), re.I) else re.findall(r"R-\d+", x.get("Gồm R", ""))
     lost = [r for r in ids if not reqs.get(r)]
-    if foundation(x["M"]):
-        ids, lost = [r for r in ids if reqs.get(r)], []
-    elif lost or not ids:
+    if lost or not ids:
         die(f"{x['M']}: " + (f"{', '.join(lost)} không có trong docs/product/requirements.md" if lost else "cột Gồm R trống") + " → thẻ module thiếu mô tả")
     screen = lambda r: next((c[4:].strip() for c in reqs[r] if c.startswith("Màn:")), "")
     blind = [r for r in ids if "http" not in screen(r) and screen(r).upper() != "N/A"]
     if blind and os.environ.get("FLEET_PROJECT_DIR"):
         die(f"{x['M']}: cột Màn của {', '.join(blind)} trong docs/product/requirements.md thiếu link artifact + số trang (yêu cầu không có giao diện ghi N/A)")
     return "\n".join([f"Module của app: {x['M']}", f"Loại: {x.get('Loại', '')} · Ưu tiên: {priority(x)} · Phụ thuộc: {x.get('Phụ thuộc', '') or 'không'}",
-                      "Yêu cầu:" if ids else "Nền tảng của app: làm trước mọi module khác"] + [f"- {r}: " + " · ".join(reqs[r]) for r in ids])
+                      "Yêu cầu:"] + [f"- {r}: " + " · ".join(reqs[r]) for r in ids])
 
 
 def screen_specs(root, text):
@@ -338,7 +340,7 @@ def cmd_export_logic(root):
     if not os.path.isfile(os.path.join(root, spec)):
         die(f"chưa có {spec} (gap-check.py --spec) → chưa có bản logic để người duyệt")
     task = os.environ.get("FLEET_TASK_ID", "")
-    path = fleet_write(root, f"{task}-logic.json", {"task": task, "ready": True, "branch": fleet_base(root)["branch"], "spec": spec, "questions": []}, "questions")
+    path = fleet_write(root, f"{task}-logic.json", {"task": task, "ready": True, "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1], "spec": spec, "questions": []}, "questions")
     print(f"Đã ghi {path}: tiến trình canh báo board \"logic chờ duyệt\". DỪNG. Người gắn cờ OK thì board giao lại thẻ kèm dòng `Logic đã chốt: OK`.")
 
 
@@ -346,15 +348,15 @@ def cmd_export_modules(db, root):
     if os.environ.get("FLEET_PROJECT_DIR") and os.environ.get("FLEET_LOGIC_OK") != "1":
         die("logic chưa được người gắn cờ OK trên board: chạy `pool.py export logic` rồi dừng, không chia module")
     table = app_rows(root)[0]
-    rows = [x for x in table if mod_state(db, root, x["M"], table) != "DONE"]
+    rows = [x for x in table if not foundation(x["M"]) and mod_state(db, root, x["M"], table) != "DONE"]
     if not rows:
-        die(f"bảng Module trong {APP_MD} không còn module nào chưa xong")
+        die(f"bảng Module trong {APP_MD} không còn module nào ngoài nền tảng")
     base, names = fleet_base(root), [x["M"] for x in rows]
     reqs = table_rows(show(root, "", "docs/product/requirements.md"), r"^R-\d+$")
-    app = base["branch"].split("/")[-1]
-    cards = [{"type": "module", **base, "ref": f"{app}-{x['M'].lower()}", "title": f"{x['M']} {x['Module']}",
+    app = git(root, "rev-parse", "--abbrev-ref", "HEAD")[1].split("/")[-1]
+    cards = [{"type": "module", **base, "ref": card_ref(base, x["M"], f"{app}-{x['M'].lower()}"), "title": f"{x['M']} {x['Module']}",
               "description": module_description(root, x, reqs), "module": x["M"], "module_title": x["Module"], "kind": x.get("Loại", ""), "priority": priority(x),
-              "deps": [d for d in (names if x["deps"] == ["*"] else x["deps"]) if d in names and d != x["M"]]} for x in rows]
+              "deps": [card_ref(base, d, d) for d in (names if x["deps"] == ["*"] else x["deps"]) if d in names and d != x["M"]]} for x in rows]
     for c in cards:
         c["screens"] = screen_specs(root, c["description"])
     path = fleet_write(root, "modules.json", cards)
@@ -382,9 +384,9 @@ def cmd_export(db, root, a):
     mod = db.execute("SELECT title FROM pool_modules WHERE module=?", (a.module,)).fetchone()
     base = fleet_base(root)
     prio = priority(next((x for x in app_rows(root)[0] if x["M"] == a.module), {}))
-    tasks = [{"type": "task", **base, "ref": r["task_id"], "title": r["title"], "description": "\n".join(desc[r["label"]]),
+    tasks = [{"type": "task", **base, "ref": card_ref(base, r["label"], r["task_id"]), "title": f"{r['label']} {r['title']}", "description": "\n".join(desc[r["label"]]),
               "module": a.module, "module_title": (mod["title"] if mod else "") or "", "label": r["label"], "design": a.design, "priority": prio,
-              "deps": [x.strip() for x in (r["deps"] or "").split(",") if x.strip()], "clarity": r["clarity"] or "",
+              "deps": [card_ref(base, x.strip(), x.strip()) for x in (r["deps"] or "").split(",") if x.strip()], "clarity": r["clarity"] or "",
               "screens": screen_specs(root, "\n".join(desc[r["label"]]))} for r in rows]
     path = fleet_write(root, f"tasks-{a.module}.json", tasks)
     print(f"Đã ghi {len(tasks)} task vào {path}: có fleet thì tiến trình canh gửi lên board ở lượt poll kế rồi xoá file")
@@ -590,20 +592,27 @@ def cmd_side(db, root, a):
     wdir = cfg(root, "WORKTREE_DIR", ".worktrees")
     path = os.path.join(root, wdir, a.task_id)
     rel = os.path.relpath(path, root)
+    named, force = getattr(a, "branch", None), getattr(a, "force", False)
+    branch = named or f"task/{a.task_id}"
     if a.done:
         _, st = git(path, "status", "--porcelain", "--untracked-files=all")
         own = (".agent-team/", *LOCAL_FILES, *[x + "/" for x in LOCAL_DIRS])
         left = [x[3:] for x in st.splitlines() if x[3:] and not x[3:].startswith(own)]
-        if left:
+        if left and not force:
             die(f"{rel} còn {len(left)} file chưa commit ({', '.join(left[:5])}): commit / push trước rồi --done")
         cleanup_task(root, {"task_id": a.task_id, "worktree": rel})
         code, out = git(root, "worktree", "remove", "--force", path)
-        print(f"✓ xoá worktree {rel} (branch task/{a.task_id} giữ lại)" if not code else f"✗ chưa xoá được {rel}: {out[:200]} (còn file chưa commit?)")
+        if force:
+            git(root, "worktree", "prune")
+            git(root, "branch", "-D", branch)
+        print(f"✓ xoá worktree {rel} (branch {branch} {'đã xoá ở máy' if force else 'giữ lại'})" if not code else f"✗ chưa xoá được {rel}: {out[:200]} (còn file chưa commit?)")
         return
     if os.path.isdir(path):
         die(f"{rel} đã có: cd {rel}")
     exclude_worktrees(root, wdir)
-    code, out = git(root, "worktree", "add", path, "-b", f"task/{a.task_id}", a.base)
+    remote = f"origin/{branch}"
+    start = remote if named and not git(root, "rev-parse", "--verify", "-q", remote)[0] else a.base
+    code, out = git(root, "worktree", "add", path, "-B" if named else "-b", branch, start)
     if code:
         die(f"không tạo được worktree: {out[:200]}")
     os.makedirs(os.path.join(path, ".agent-team"), exist_ok=True)
@@ -611,7 +620,7 @@ def cmd_side(db, root, a):
     port = free_port(db, root)
     open(os.path.join(path, ".agent-team", "e2e_port"), "w").write(f"{port}\n")
     open(os.path.join(path, ".agent-team", "side"), "w").write(root + "\n")
-    print(f"▶ task lẻ {a.task_id} · worktree {rel} · branch task/{a.task_id} (từ {a.base}) · cổng {port}")
+    print(f"▶ task lẻ {a.task_id} · worktree {rel} · branch {branch} (từ {start}) · cổng {port}")
     print(f"Mở terminal mới: cd {path} && claude  → /agent-team:task …  · xong: pool.py side {a.task_id} --done")
 
 
@@ -956,6 +965,7 @@ DESTRUCTIVE_RE = re.compile(r"(?i)\b(drop|remove|rename|change)[_a-z]*\b")
 TABLE_RE = re.compile(r"""(?i)(?:\b(?:create|change|drop|rename)_table|\b(?:add|remove|rename|change)_column|\badd_(?:index|reference|foreign_key)|Schema::\w+\(|\b(?:create|alter|drop)\s+table\s+(?:if\s+(?:not\s+)?exists\s+)?)[\s(]*[:'"`]?(\w+)""")
 IMPORT_RE = re.compile(r"^\s*(?:import|from|use|include|require|require_relative|require_once)\b|\brequire\(")
 MODULE_TASK_RE = re.compile(r"\d{8}-(m[a-z0-9]+)-t\d+")
+MODULE_LABEL_RE = re.compile(r"\b(M-[A-Za-z0-9-]+)/T-\d+")
 COMMON_STEMS = ("index", "main", "__init__", "utils", "helpers", "types", "test")
 
 
@@ -1000,9 +1010,12 @@ def cmd_merge_check(db, root, a):
         return done()
     shared = cfg(root, "SHARED_PATHS", "").split()
     out["reasons"] += [f"cùng bảng DB: {t}" for t in same_tables]
+    subjects = git(root, "log", "--format=%s", f"{base}..{target}")[1]
     if module:
-        out["reasons"] += sorted({f"cùng module: {m.group(0)}" for m in MODULE_TASK_RE.finditer(git(root, "log", "--format=%s", f"{base}..{target}")[1])
+        out["reasons"] += sorted({f"cùng module: {m.group(0)}" for m in MODULE_TASK_RE.finditer(subjects)
                                   if m.group(1) == module.group(1) and m.group(0) != module.group(0)})
+    mine_module = os.environ.get("FLEET_MODULE", "")
+    out["reasons"] += sorted({f"cùng module: {m.group(0)}" for m in MODULE_LABEL_RE.finditer(subjects) if mine_module and m.group(1) == mine_module})
     code = lambda files: [f for f in files if not under(f, shared + mig)]
     for f in code(theirs):
         hit = f not in mine and imported(git(root, "show", f"{target}:{f}")[1], stems(code(mine)))
@@ -1653,6 +1666,9 @@ def main(argv=None):
     sp.add_parser("reconcile", help="user đã merge tay branch task vào branch phiên → đánh DONE + dọn worktree")
     sd = sp.add_parser("side", help="task lẻ chạy song song ở terminal khác: worktree + cổng + DB riêng")
     sd.add_argument("task_id"), sd.add_argument("--base", default="HEAD"), sd.add_argument("--done", action="store_true")
+    sd.add_argument("--branch", help="tên nhánh do board đặt; origin đã có nhánh này thì làm tiếp trên đó")
+    sd.add_argument("--force", action="store_true", help="với --done: bỏ file chưa commit, xoá luôn nhánh ở máy")
+    sd.add_argument("--fetch", metavar="NHÁNH_GỐC", help="kéo origin + đưa thư mục chính về nhánh gốc mới nhất rồi mới tạo worktree từ đó (board ngoài gọi)")
     bt = sp.add_parser("batch", help="chạy nhiều task lẻ độc lập, mỗi task 1 phiên Claude nền trong worktree riêng (không có id: xem trạng thái)")
     bt.add_argument("ids", nargs="*"), bt.add_argument("--base")
     bt.add_argument("--mine", action="store_true", help="lấy danh sách ticket bằng TICKET_LIST_CMD"), bt.add_argument("--dry", action="store_true", help="chỉ in danh sách, không mở phiên")
@@ -1664,6 +1680,11 @@ def main(argv=None):
     w = sp.add_parser("wait")
     w.add_argument("--interval", type=int, default=30), w.add_argument("--max", type=int, default=540)
     a = p.parse_args(argv)
+    if a.cmd == "side" and a.fetch:
+        here = os.getcwd()
+        if git(here, "fetch", "-q", "origin")[0] or git(here, "checkout", "-q", "-f", "-B", a.fetch, f"origin/{a.fetch}")[0]:
+            die(f"không kéo được nhánh gốc {a.fetch} từ origin")
+        a.base = f"origin/{a.fetch}"
     root = find_root()
     db = connect(root)
     try:

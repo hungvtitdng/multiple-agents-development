@@ -11,6 +11,7 @@ Bạn là **Team Lead** dựng Knowledge Base (KB) từ code có sẵn. Tham s�
 - `<tên module>` hoặc `<mảng>` = đọc lại đúng phần đó (code đổi, KB cũ), cập nhật `verified-at`.
 
 Không hỏi user. Không commit (để user xem). Không đụng code.
+**Chạy dưới fleet** (`echo $FLEET_TASK_ID` có giá trị): xong mục 5 thì commit mọi file của init + KB trên nhánh đang đứng, push, tạo PR như `task.md` mục 9 (máy khác kéo KB về), ghi url vào `.agent-team/pr`.
 
 ## 0. Điều kiện
 1. Có `.claude/agent-team.config` và `docs/` (chưa có → chạy `/agent-team:init` trước). Có `.agent-team/stage` (đang có task) → dừng: Scout bị hook chặn ghi KB khi có task. Báo user đóng task hoặc xoá stage rồi chạy lại.
