@@ -387,6 +387,7 @@ def cmd_export(db, root, a):
     tasks = [{"type": "task", **base, "ref": card_ref(base, r["label"], r["task_id"]), "title": f"{r['label']} {r['title']}", "description": "\n".join(desc[r["label"]]),
               "module": a.module, "module_title": (mod["title"] if mod else "") or "", "label": r["label"], "design": a.design, "priority": prio,
               "deps": [card_ref(base, x.strip(), x.strip()) for x in (r["deps"] or "").split(",") if x.strip()], "clarity": r["clarity"] or "",
+              "integration_test": not re.search(r"(?im)^test tích hợp:\s*(tắt|không)\b", "\n".join(desc[r["label"]])),
               "screens": screen_specs(root, "\n".join(desc[r["label"]]))} for r in rows]
     path = fleet_write(root, f"tasks-{a.module}.json", tasks)
     print(f"Đã ghi {len(tasks)} task vào {path}: có fleet thì tiến trình canh gửi lên board ở lượt poll kế rồi xoá file")
@@ -1007,6 +1008,9 @@ def cmd_merge_check(db, root, a):
     if git(root, "rebase", ref)[0]:
         out["result"], out["reasons"] = "CONFLICT", git(root, "diff", "--name-only", "--diff-filter=U")[1].splitlines() or ["rebase lỗi"]
         git(root, "rebase", "--abort")
+        return done()
+    if os.environ.get("FLEET_IT") == "0":
+        out["note"] = "test tích hợp tắt cho task này: chỉ rebase"
         return done()
     shared = cfg(root, "SHARED_PATHS", "").split()
     out["reasons"] += [f"cùng bảng DB: {t}" for t in same_tables]

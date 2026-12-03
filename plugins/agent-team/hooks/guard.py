@@ -710,7 +710,7 @@ def check_config_approval(tool, ti, cwd):
 
 
 def check_fleet_flag(tool, ti):
-    if tool == "Bash" and re.search(r"\bFLEET_(LOGIC_OK|TASK_ID|PROJECT_DIR|MODULE)\s*=", str(ti.get("command") or "")):
+    if tool == "Bash" and re.search(r"\bFLEET_(LOGIC_OK|TASK_ID|PROJECT_DIR|MODULE|IT)\s*=", str(ti.get("command") or "")):
         block("biến FLEET_* do tiến trình canh của máy đặt (cờ OK chốt logic do người gắn trên board). Bạn không được tự đặt")
 
 

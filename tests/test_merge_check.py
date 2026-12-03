@@ -73,6 +73,8 @@ check("fleet: thẻ cùng module (nhãn M-1/T-n ở tiêu đề PR trên nhánh 
       case((("lib/y/far.txt", "x\n"),), branch="task/LP-9-dang-nhap", msg="LP-4: M-1/T-1 Auth API", env={"FLEET_MODULE": "M-1"}), ("CAN_IT", "0"))
 check("fleet: thẻ module khác -> merge ngay",
       case((("lib/y/far2.txt", "x\n"),), branch="task/LP-10-gio-hang", msg="LP-4: M-1/T-1 Auth API", env={"FLEET_MODULE": "M-2"}), ("MERGE_NGAY", "0"))
+check("fleet: thẻ tắt test tích hợp -> chỉ rebase, merge ngay dù cùng module",
+      case((("lib/y/far3.txt", "x\n"),), branch="task/LP-11-sua-chu", msg="LP-4: M-1/T-1 Auth API", env={"FLEET_MODULE": "M-1", "FLEET_IT": "0"}), ("MERGE_NGAY", "0"))
 check("hai bên cùng đụng 1 bảng DB -> cần IT", case((("db/migrate/3_a.txt", "add_column :orders, :note\n"),), (("db/migrate/4_b.txt", "add_index :orders, :code\n"),)), ("CAN_IT", "0"))
 check("hai bên đụng 2 bảng khác nhau -> merge ngay", case((("db/migrate/5_a.txt", "create_table :coupons\n"),), (("db/migrate/6_b.txt", "create_table :refunds\n"),)), ("MERGE_NGAY", "0"))
 check("code mới import file task sửa -> cần IT", case((("lib/pay/charge.py", "from app.billing import invoice_total\n"),), (("app/billing/invoice_total.py", "x = 1\n"),)), ("CAN_IT", "0"))

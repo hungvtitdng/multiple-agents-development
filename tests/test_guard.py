@@ -1198,6 +1198,7 @@ for desc, cmd, want in [("composer require trong worktree (vendor riêng): đư�
 for desc, cmd, exp in [
     ("fleet: tự đặt cờ OK chốt logic khi gọi lệnh bị chặn", "FLEET_LOGIC_OK=1 python3 .claude/agent-team/pool.py export modules", B),
     ("fleet: export cờ OK bị chặn", "export FLEET_LOGIC_OK=1", B),
+    ("fleet: tự tắt test tích hợp bị chặn", "FLEET_IT=0 python3 .claude/agent-team/pool.py merge-check", B),
     ("fleet: giả mã thẻ bị chặn", "env FLEET_TASK_ID=9 python3 x.py", B),
     ("fleet: đọc biến thì được", "echo $FLEET_TASK_ID && python3 .claude/agent-team/pool.py export logic", OK),
 ]:

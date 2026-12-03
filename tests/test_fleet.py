@@ -86,6 +86,7 @@ sh("git", "push", "-q", "origin", "HEAD")
 code, out = run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)
 data = json.load(open(os.path.join(proj, ".fleet", "tasks", "tasks-M-1.json")))
 check("có fleet: thẻ task ghi link artifact + số trang mockup", [t["description"].splitlines()[-1] for t in data] == ["Mockup: N/A", f"Mockup: {MOCK}"])
+check("thẻ task mang cờ test tích hợp, mặc định bật", [t["integration_test"] for t in data] == [True, True])
 check("có fleet: mã thẻ con = mã thẻ cha + nhãn, phụ thuộc cũng ghi bằng mã đó (chạy lại không sinh thẻ trùng)",
       [(t["ref"], t["deps"]) for t in data] == [("A-7/M-1/T-1", []), ("A-7/M-1/T-2", ["A-7/M-1/T-1"])])
 check("có fleet: file nằm ở thư mục dự án, task tự mang dự án + repo + thẻ cha",

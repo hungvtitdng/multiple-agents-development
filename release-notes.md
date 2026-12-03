@@ -14,6 +14,7 @@
 - Fleet: thẻ App và thẻ Module không viết code. Thẻ App dừng sau khi chia module; không có module nền tảng (code base do người setup sẵn).
 - Fleet: mỗi thẻ chạy trong worktree riêng trên nhánh board đặt (`pool.py side <mã thẻ> --branch <nhánh>`; `--done --force` dọn worktree + nhánh ở máy; `--fetch <nhánh gốc>` tự kéo origin và đưa thư mục chính về nhánh gốc mới nhất trước khi tạo). Task-id = mã thẻ. Có biến `FLEET_TASK_ID` thì coi như `APP_BUILD=fleet`.
 - Fleet: mã thẻ con = `<mã thẻ cha>/<nhãn>` (chạy lại không sinh thẻ trùng), tiêu đề task con bắt đầu bằng nhãn `M-n/T-k`, thẻ con không mang tên nhánh. `merge-check` nhận module qua biến `FLEET_MODULE` + nhãn ở tiêu đề PR.
+- Fleet: bảng "Chia task" có cột tuỳ chọn `Test tích hợp` (`TẮT` → thẻ mang `integration_test: false`, `merge-check` chỉ rebase khi `FLEET_IT=0`). File câu hỏi thẻ App có `level` (`CAO` / `THẤP`) cho từng câu. Cờ `PHAI_DUYET` thêm: task LỚN, xoá / đổi tên cột dùng chung.
 - Fleet: hook chặn agent tự đặt biến `FLEET_*`; đang chờ người (câu hỏi, giả định mức cao, `BLOCKED`) thì chặn đổi giai đoạn. Lệnh mới trong yêu cầu gốc: `Sửa lại: <lý do>`, `Kiểm trước merge` (kết quả ghi `.agent-team/premerge`).
 - Fleet: `/agent-team:init` lấy `BASE_BRANCH` từ cấu hình board (không nhận diện), không commit; `/agent-team:kb` commit + push + PR.
 - Fleet: bảng "Chia task" thêm cột `Mockup` (link artifact + số trang, không có giao diện ghi `N/A`); thiếu thì `pool.py export` từ chối. Thẻ module cũng vậy: cột Màn của `requirements.md` phải có link artifact + số trang hoặc `N/A`.

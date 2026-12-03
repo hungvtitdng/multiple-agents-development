@@ -335,8 +335,10 @@ def cmd_build(root):
     return 0
 
 
-def json_rows(qs, ds):
-    row = lambda who, r: {"id": r[0], "who": who, "question": r[1], "screens": r[2], "suggest": r[3], "group": r[4]}
+def json_rows(root, qs, ds):
+    qm, qrows = gc.table(gc.read(root, "questions.md") or "", "q", "mức")
+    high = {gc.clean(r[qm["q"]]) for r in qrows if gc.first_word(r[qm["mức"]]) == "CAO"} if qm else set()
+    row = lambda who, r: {"id": r[0], "who": who, "level": "CAO" if r[0] in high else "THẤP", "question": r[1], "screens": r[2], "suggest": r[3], "group": r[4]}
     return [row(who, r) for who in ("OWNER", "DEV") for r in by_group(qs[who])] + [row("OWNER", r) for r in by_group(ds)]
 
 
@@ -347,13 +349,13 @@ def fleet_questions(root, n, qs, ds):
     out = os.path.join(project_dir, ".fleet", "questions", f"{task}-v{n}.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
-        json.dump({"task": task, "round": n, "app": app_name(root), "questions": json_rows(qs, ds)}, f, ensure_ascii=False, indent=2)
+        json.dump({"task": task, "round": n, "app": app_name(root), "questions": json_rows(root, qs, ds)}, f, ensure_ascii=False, indent=2)
     return out
 
 
 def cmd_json(root):
     qs, ds, errs = form_rows(root)
-    print(json.dumps({"app": app_name(root), "questions": json_rows(qs, ds), "errors": errs}, ensure_ascii=False, indent=2))
+    print(json.dumps({"app": app_name(root), "questions": json_rows(root, qs, ds), "errors": errs}, ensure_ascii=False, indent=2))
     return 0
 
 
