@@ -8,6 +8,7 @@ Dùng: gap-check.py [--json] [--gate] [--spec | --spec-check] [--dir=<thư mục
   --spec-check  SPEC.md phải khớp tài liệu hiện tại (quên chạy --spec sau khi sửa tài liệu = thiếu).
 Exit 0 = đủ, 1 = còn thiếu, 2 = chưa init / chưa có docs/product, 3 = lỗi script.
 """
+import glob
 import json
 import os
 import re
@@ -291,6 +292,24 @@ def check(root, gate=False):
         why.append("chưa có màn S-n")
     add("screens.md: màn + mockup", why)
 
+    why = []
+    for s in screens:
+        em, erows = table(read(root, f"screens/{s}.md") or "", "phần tử", "loại", "hiện", "ai thấy", "r")
+        erows = [r for r in erows if not empty(r[em["phần tử"]])] if em else []
+        if not erows:
+            why.append(f"{s} chưa có file {P}/screens/{s}.md với bảng Phần tử | Loại | Hiện gì / làm gì | Dữ liệu | Ai thấy | Quy tắc | R")
+        for r in erows:
+            name = clean(r[em["phần tử"]])
+            lost = [c for c in ("loại", "hiện", "ai thấy") if empty(r[em[c]])]
+            if lost:
+                why.append(f"{s} · {name}: trống cột {', '.join(lost)}")
+            rs = ids(r[em["r"]], "R")
+            if not rs and clean(r[em["r"]]).upper() != "N/A":
+                why.append(f"{s} · {name}: thiếu R-n (hoặc N/A)")
+            for x in sorted(rs - set(reqs)):
+                why.append(f"{s} · {name}: trỏ tới {x} không có trong requirements.md")
+    add("screens.md: phần tử từng màn", why)
+
     own_mockup = first_word(fields(read(root, status_name(root)) or "").get("Mockup", "")) == "CÓ"
 
     # 10b. responsive: mọi wireframe có tab Mobile
@@ -420,6 +439,8 @@ def build_spec(root):
         text = body(read_raw(os.path.join(pdir, rel)))
         if rel == "screens.md":  # wireframe bấm được từ SPEC
             text = re.sub(r"(?<![\[/])\b(mockup-[\w.-]+\.html)", r"[\1](design/\1)", text)
+            for f in sorted(glob.glob(os.path.join(pdir, "screens", "S-*.md")), key=lambda x: int(re.sub(r"\D", "", os.path.basename(x)) or 0)):
+                text += "\n\n" + body(read_raw(f))
         out += [f"## {i}. {title}", f"_Nguồn: `{rel}`_", "", text, ""]
     n = len(parts)
 

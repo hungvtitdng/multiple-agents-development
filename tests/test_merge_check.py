@@ -31,9 +31,9 @@ def commit(msg):
     sh("git", "add", "."), sh("git", "commit", "-qm", msg)
 
 
-def case(theirs, mine=(("app/order/a.txt", "mine\n"),)):
+def case(theirs, mine=(("app/order/a.txt", "mine\n"),), branch=None, msg="other"):
     """Nhánh task sửa `mine`, develop sửa `theirs` sau khi task tách nhánh → kết quả merge-check."""
-    sh("git", "switch", "-q", "develop"), sh("git", "switch", "-qc", f"task/t{total}")
+    sh("git", "switch", "-q", "develop"), sh("git", "switch", "-qc", branch or f"task/t{total}")
     for f, t in mine:
         put(f, t)
     commit("task")
@@ -41,8 +41,8 @@ def case(theirs, mine=(("app/order/a.txt", "mine\n"),)):
     for f, t in theirs:
         put(f, t)
     if theirs:
-        commit("other")
-    sh("git", "switch", "-q", f"task/t{total}")
+        commit(msg)
+    sh("git", "switch", "-q", branch or f"task/t{total}")
     r = subprocess.run([sys.executable, POOL, "merge-check"], capture_output=True, text=True, cwd=d, env=ENV)
     out = json.loads(r.stdout)
     behind = sh("git", "rev-list", "--count", "HEAD..develop").strip()
@@ -66,6 +66,14 @@ check("route chỉ thêm -> merge ngay", case((("routes/api.txt", open(os.path.j
 check("route bị sửa -> cần reviewer", case((("routes/api.txt", "GET /abcs\n"),)), ("CAN_REVIEWER", "0"))
 check("migration thêm bảng -> merge ngay", case((("db/migrate/1_add.txt", "create_table :x\n"),)), ("MERGE_NGAY", "0"))
 check("migration xoá cột -> cần IT", case((("db/migrate/2_rm.txt", "remove_column :x, :y\n"),)), ("CAN_IT", "0"))
+far = (("lib/x/far.txt", "x\n"),)
+check("cùng module (mã task trên nhánh đích) -> cần IT", case(far, branch="task/20261203-m1-t2", msg="20261203-m1-t1: API"), ("CAN_IT", "0"))
+check("module khác -> merge ngay", case((("lib/x/far2.txt", "x\n"),), branch="task/20261203-m1-t3", msg="20261203-m2-t1: API"), ("MERGE_NGAY", "0"))
+check("hai bên cùng đụng 1 bảng DB -> cần IT", case((("db/migrate/3_a.txt", "add_column :orders, :note\n"),), (("db/migrate/4_b.txt", "add_index :orders, :code\n"),)), ("CAN_IT", "0"))
+check("hai bên đụng 2 bảng khác nhau -> merge ngay", case((("db/migrate/5_a.txt", "create_table :coupons\n"),), (("db/migrate/6_b.txt", "create_table :refunds\n"),)), ("MERGE_NGAY", "0"))
+check("code mới import file task sửa -> cần IT", case((("lib/pay/charge.py", "from app.billing import invoice_total\n"),), (("app/billing/invoice_total.py", "x = 1\n"),)), ("CAN_IT", "0"))
+check("task import file nhánh đích vừa sửa -> cần IT", case((("lib/tax/vat_rate.py", "r = 2\n"),), (("app/cart/sum.py", "import vat_rate\n"),)), ("CAN_IT", "0"))
+check("không import nhau -> merge ngay", case((("lib/ship/fee_calc.py", "r = 2\n"),), (("app/cart2/sum2.py", "import os\n"),)), ("MERGE_NGAY", "0"))
 
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

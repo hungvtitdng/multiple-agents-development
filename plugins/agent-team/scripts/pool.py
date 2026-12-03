@@ -22,7 +22,8 @@ Team (Phase B / C):
   claim <M-n>     nhận module: branch task/YYYYMMDD-<DEV_ID>-m<n> từ origin/BASE_BRANCH, ghi Người chạy, push
   reconcile       dọn clone / khoá sót khi phiên tắt ngang; task có branch đã nằm trong branch phiên (user merge tay) → DONE + dọn worktree
   sync            đồng bộ origin/BASE_BRANCH vào branch hiện tại (conflict → --abort, báo file)
-  export modules                         module của app (trừ nền tảng) → modules.json: mỗi module 1 thẻ loại module
+  export logic                           fleet: báo board "logic chờ duyệt" (đã push), người gắn cờ OK mới được export modules
+  export modules                         module của app chưa DONE (kể cả nền tảng) → modules.json: mỗi module 1 thẻ loại module
   export <M-n> --design <file thiết kế>  task con mang nhãn M-n → tasks-<M-n>.json
                                          file nằm ở <thư mục dự án>/.fleet/tasks/ (fleet: tiến trình canh gửi lên board) hoặc .agent-team/fleet/ (không fleet)
   merge-check [--onto <nhánh>]  trước merge: rebase lên nhánh đích, JSON MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT
@@ -240,12 +241,12 @@ def plan_fill(db, root):
         if (miss or mdb_open) and m not in ("M-0", "M-DB"):
             continue
         skel_wait = skel_open and m not in ("M-0", "M-DB") and not m.startswith("M-SKEL")
-        if st in ("SPLIT", "DESIGN") and not skel_wait and not (fleet(root) and not foundation(m)):
+        if st in ("SPLIT", "DESIGN") and not skel_wait and not fleet(root):
             for r in db.execute("SELECT * FROM pool WHERE module=? ORDER BY ord", (m,)):
                 if free > 0 and is_ready(db, r, root):
                     start_t.append(r)
                     free -= 1
-        elif st == "WAIT" and rows and m != "M-0" and not (fleet(root) and not foundation(m)) and module_deps_ok(db, root, m, "design"):
+        elif st == "WAIT" and rows and m != "M-0" and not fleet(root) and module_deps_ok(db, root, m, "design"):
             if debating + len(start_d) >= maxdeb or free <= 0:
                 wait_d.append(m)
             else:
@@ -278,13 +279,13 @@ def fleet_base(root):
             "parent": os.environ.get("FLEET_TASK_ID", ""), "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1]}
 
 
-def fleet_write(root, name, cards):
+def fleet_write(root, name, cards, kind="tasks"):
     project_dir = os.environ.get("FLEET_PROJECT_DIR", "")
     if project_dir and git(root, "status", "--porcelain")[1]:
         die("còn file chưa commit: commit + push logic, mockup, thiết kế trước khi đưa thẻ lên board (máy khác kéo về mới có)")
     if project_dir and git(root, "rev-list", "--count", "HEAD", "--not", "--remotes")[1] != "0":
         die("branch chưa push: push logic, mockup, thiết kế trước khi đưa thẻ lên board (máy khác kéo về mới có)")
-    out_dir = os.path.join(project_dir, ".fleet", "tasks") if project_dir else os.path.join(root, ".agent-team", "fleet")
+    out_dir = os.path.join(project_dir, ".fleet", kind) if project_dir else os.path.join(root, ".agent-team", "fleet")
     path = os.path.join(out_dir, name)
     os.makedirs(out_dir, exist_ok=True)
     open(path, "w", encoding="utf-8").write(json.dumps(cards, ensure_ascii=False, indent=2) + "\n")
@@ -307,23 +308,55 @@ def table_rows(text, key_re):
 def module_description(root, x, reqs):
     ids = sorted(reqs, key=lambda r: int(r[2:])) if re.search(r"tất cả", x.get("Gồm R", ""), re.I) else re.findall(r"R-\d+", x.get("Gồm R", ""))
     lost = [r for r in ids if not reqs.get(r)]
-    if lost or not ids:
+    if foundation(x["M"]):
+        ids, lost = [r for r in ids if reqs.get(r)], []
+    elif lost or not ids:
         die(f"{x['M']}: " + (f"{', '.join(lost)} không có trong docs/product/requirements.md" if lost else "cột Gồm R trống") + " → thẻ module thiếu mô tả")
+    screen = lambda r: next((c[4:].strip() for c in reqs[r] if c.startswith("Màn:")), "")
+    blind = [r for r in ids if "http" not in screen(r) and screen(r).upper() != "N/A"]
+    if blind and os.environ.get("FLEET_PROJECT_DIR"):
+        die(f"{x['M']}: cột Màn của {', '.join(blind)} trong docs/product/requirements.md thiếu link artifact + số trang (yêu cầu không có giao diện ghi N/A)")
     return "\n".join([f"Module của app: {x['M']}", f"Loại: {x.get('Loại', '')} · Ưu tiên: {priority(x)} · Phụ thuộc: {x.get('Phụ thuộc', '') or 'không'}",
-                      "Yêu cầu:"] + [f"- {r}: " + " · ".join(reqs[r]) for r in ids])
+                      "Yêu cầu:" if ids else "Nền tảng của app: làm trước mọi module khác"] + [f"- {r}: " + " · ".join(reqs[r]) for r in ids])
+
+
+def screen_specs(root, text):
+    out = []
+    for s in sorted(set(re.findall(r"\bS-\d+\b", text)), key=lambda x: int(x[2:])):
+        path = next((p for p in (os.path.join(root, d, f"{s}.md") for d in ("docs/product/screens", ".agent-team/screens")) if os.path.isfile(p)), None)
+        if path:
+            out.append({"path": f"{s}.md", "content": open(path, encoding="utf-8").read()})
+        elif os.environ.get("FLEET_PROJECT_DIR"):
+            die(f"thiếu file spec màn {s}.md (docs/product/screens/ hoặc .agent-team/screens/) → thẻ thiếu spec màn")
+    return out
+
+
+def cmd_export_logic(root):
+    if not os.environ.get("FLEET_PROJECT_DIR"):
+        return print("không chạy dưới fleet: owner duyệt logic ngay trong phiên, không ghi file")
+    spec = "docs/product/SPEC.md"
+    if not os.path.isfile(os.path.join(root, spec)):
+        die(f"chưa có {spec} (gap-check.py --spec) → chưa có bản logic để người duyệt")
+    task = os.environ.get("FLEET_TASK_ID", "")
+    path = fleet_write(root, f"{task}-logic.json", {"task": task, "ready": True, "branch": fleet_base(root)["branch"], "spec": spec, "questions": []}, "questions")
+    print(f"Đã ghi {path}: tiến trình canh báo board \"logic chờ duyệt\". DỪNG. Người gắn cờ OK thì board giao lại thẻ kèm dòng `Logic đã chốt: OK`.")
 
 
 def cmd_export_modules(db, root):
+    if os.environ.get("FLEET_PROJECT_DIR") and os.environ.get("FLEET_LOGIC_OK") != "1":
+        die("logic chưa được người gắn cờ OK trên board: chạy `pool.py export logic` rồi dừng, không chia module")
     table = app_rows(root)[0]
-    rows = [x for x in table if not foundation(x["M"]) and mod_state(db, root, x["M"], table) != "DONE"]
+    rows = [x for x in table if mod_state(db, root, x["M"], table) != "DONE"]
     if not rows:
-        die(f"bảng Module trong {APP_MD} không còn module nào ngoài nền tảng")
+        die(f"bảng Module trong {APP_MD} không còn module nào chưa xong")
     base, names = fleet_base(root), [x["M"] for x in rows]
     reqs = table_rows(show(root, "", "docs/product/requirements.md"), r"^R-\d+$")
     app = base["branch"].split("/")[-1]
     cards = [{"type": "module", **base, "ref": f"{app}-{x['M'].lower()}", "title": f"{x['M']} {x['Module']}",
               "description": module_description(root, x, reqs), "module": x["M"], "module_title": x["Module"], "kind": x.get("Loại", ""), "priority": priority(x),
               "deps": [d for d in (names if x["deps"] == ["*"] else x["deps"]) if d in names and d != x["M"]]} for x in rows]
+    for c in cards:
+        c["screens"] = screen_specs(root, c["description"])
     path = fleet_write(root, "modules.json", cards)
     print(f"Đã ghi {len(cards)} module vào {path}: có fleet thì tiến trình canh gửi lên board, không thì Lead đọc file này để thiết kế + chia task từng module")
 
@@ -331,6 +364,8 @@ def cmd_export_modules(db, root):
 def cmd_export(db, root, a):
     if a.module == "modules":
         return cmd_export_modules(db, root)
+    if a.module == "logic":
+        return cmd_export_logic(root)
     rows = db.execute("SELECT * FROM pool WHERE module=? ORDER BY ord", (a.module,)).fetchall()
     if not rows:
         die(f"{a.module} chưa có task (pool.py add)")
@@ -341,12 +376,16 @@ def cmd_export(db, root, a):
     lost = [k for k, v in desc.items() if not v]
     if lost:
         die(f"{a.design}: bảng \"Chia task\" thiếu dòng (hoặc dòng trống) của {', '.join(lost)} → task thiếu mô tả")
+    blind = [k for k, v in desc.items() if not any(x.lower().startswith("mockup:") for x in v)]
+    if blind and os.environ.get("FLEET_PROJECT_DIR"):
+        die(f"{a.design}: bảng \"Chia task\" thiếu cột Mockup (link artifact + số trang, task không có giao diện ghi N/A) ở {', '.join(blind)}")
     mod = db.execute("SELECT title FROM pool_modules WHERE module=?", (a.module,)).fetchone()
     base = fleet_base(root)
     prio = priority(next((x for x in app_rows(root)[0] if x["M"] == a.module), {}))
     tasks = [{"type": "task", **base, "ref": r["task_id"], "title": r["title"], "description": "\n".join(desc[r["label"]]),
               "module": a.module, "module_title": (mod["title"] if mod else "") or "", "label": r["label"], "design": a.design, "priority": prio,
-              "deps": [x.strip() for x in (r["deps"] or "").split(",") if x.strip()], "clarity": r["clarity"] or ""} for r in rows]
+              "deps": [x.strip() for x in (r["deps"] or "").split(",") if x.strip()], "clarity": r["clarity"] or "",
+              "screens": screen_specs(root, "\n".join(desc[r["label"]]))} for r in rows]
     path = fleet_write(root, f"tasks-{a.module}.json", tasks)
     print(f"Đã ghi {len(tasks)} task vào {path}: có fleet thì tiến trình canh gửi lên board ở lượt poll kế rồi xoá file")
 
@@ -914,6 +953,19 @@ def gc_orphans(db, root):
 
 
 DESTRUCTIVE_RE = re.compile(r"(?i)\b(drop|remove|rename|change)[_a-z]*\b")
+TABLE_RE = re.compile(r"""(?i)(?:\b(?:create|change|drop|rename)_table|\b(?:add|remove|rename|change)_column|\badd_(?:index|reference|foreign_key)|Schema::\w+\(|\b(?:create|alter|drop)\s+table\s+(?:if\s+(?:not\s+)?exists\s+)?)[\s(]*[:'"`]?(\w+)""")
+IMPORT_RE = re.compile(r"^\s*(?:import|from|use|include|require|require_relative|require_once)\b|\brequire\(")
+MODULE_TASK_RE = re.compile(r"\d{8}-(m[a-z0-9]+)-t\d+")
+COMMON_STEMS = ("index", "main", "__init__", "utils", "helpers", "types", "test")
+
+
+def stems(files):
+    return {s: f for f in files for s in [os.path.splitext(os.path.basename(f))[0]] if len(s) >= 4 and s.lower() not in COMMON_STEMS}
+
+
+def imported(text, names):
+    lines = [l for l in text.splitlines() if IMPORT_RE.search(l)]
+    return next((f for s, f in names.items() if any(re.search(rf"(?<![A-Za-z0-9]){re.escape(s)}(?![A-Za-z0-9])", l) for l in lines)), None)
 
 
 def under(path, prefixes):
@@ -937,12 +989,29 @@ def cmd_merge_check(db, root, a):
         return done()
     names = lambda x, y, *f: [l for l in git(root, "diff", "--name-only", *f, x, y)[1].splitlines() if l]
     mine, theirs = set(names(base, "HEAD")), names(base, target)
+    mig = cfg(root, "MIGRATION_PATHS", "").split()
+    tables = lambda y, files: {t.lower() for f in files if under(f, mig) for l in git(root, "diff", "-U0", base, y, "--", f)[1].splitlines()
+                               if l.startswith(("+", "-")) for t in TABLE_RE.findall(l)}
+    same_tables = sorted(tables("HEAD", mine) & tables(target, theirs))
+    module = MODULE_TASK_RE.search(git(root, "branch", "--show-current")[1])
     if git(root, "rebase", ref)[0]:
         out["result"], out["reasons"] = "CONFLICT", git(root, "diff", "--name-only", "--diff-filter=U")[1].splitlines() or ["rebase lỗi"]
         git(root, "rebase", "--abort")
         return done()
     shared = cfg(root, "SHARED_PATHS", "").split()
-    mig = cfg(root, "MIGRATION_PATHS", "").split()
+    out["reasons"] += [f"cùng bảng DB: {t}" for t in same_tables]
+    if module:
+        out["reasons"] += sorted({f"cùng module: {m.group(0)}" for m in MODULE_TASK_RE.finditer(git(root, "log", "--format=%s", f"{base}..{target}")[1])
+                                  if m.group(1) == module.group(1) and m.group(0) != module.group(0)})
+    code = lambda files: [f for f in files if not under(f, shared + mig)]
+    for f in code(theirs):
+        hit = f not in mine and imported(git(root, "show", f"{target}:{f}")[1], stems(code(mine)))
+        if hit:
+            out["reasons"].append(f"file gọi nhau: {f} dùng {hit}")
+    for f in code(mine):
+        hit = os.path.isfile(os.path.join(root, f)) and imported(open(os.path.join(root, f), encoding="utf-8", errors="ignore").read(), stems(set(code(theirs)) - mine))
+        if hit:
+            out["reasons"].append(f"file gọi nhau: {f} dùng {hit}")
     dirs = {os.path.dirname(f) for f in mine if not under(f, shared)}
     added = set(names(base, target, "--diff-filter=A"))
     for f in theirs:

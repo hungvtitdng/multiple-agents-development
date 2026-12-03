@@ -5,3 +5,5 @@
 
 | S | Màn | Vai trò | Flow | Mockup |
 |---|---|---|---|---|
+
+> Spec chi tiết từng màn: mỗi màn 1 file `docs/product/screens/S-n.md` (mẫu `templates/product/screen.md`), không gộp vào file này.

@@ -51,6 +51,7 @@ Bạn là **UI Designer** trong agent team. Đọc "Agent Team" trong CLAUDE.md 
 - Đọc `docs/product/requirements.md`, `flows.md`, `roles-and-permissions.md`. Vẽ **mọi** màn mà requirements trỏ tới: `docs/product/design/mockup-<tên-màn>.html` (cùng quy tắc wireframe, nhãn `R-n` thay cho `AC-n`).
 - Link các màn theo `flows.md` (mỗi bước F-n là 1 link sang màn kế). Làm `docs/product/design/index.html`: mỗi luồng "1 ngày của <vai trò>" là danh sách link theo thứ tự bước + danh sách mọi màn. Client mở `index.html` là bấm thử được.
 - Ghi `docs/product/screens.md`: mỗi màn `S-n | Màn | Vai trò | Flow F-n | file mockup`. Màn khác nhau theo vai trò → ghi đủ vai trò hoặc tách màn.
+- Mỗi màn 1 file `docs/product/screens/S-n.md` chứa **bảng phần tử** (mẫu `templates/product/screen.md`): mọi tiêu đề, label, ô nhập, nút, link, cột bảng, thông báo trên mockup, mỗi dòng ghi hiện gì / làm gì, dữ liệu, ai thấy, quy tắc ẩn / khoá / hợp lệ, `R-n`. Mockup có sẵn (không tự vẽ) cũng ghi bảng này từ chính mockup. Phần tử không rõ ý nghĩa → trả về Lead thành câu hỏi `Q-n` có đề xuất, không tự đoán.
 - Đi theo từng luồng "1 ngày của <vai trò>": bước nào không có màn / nút → báo Lead (thiếu R-n). Không tự thêm chức năng.
 - Trước khi trả kết quả: chạy `.claude/agent-team/gap-check.py`, sửa hết `THIEU` mục `screens.md` và `prototype` (link hỏng, `index.html` thiếu màn).
 - Ở task module (Phase B): lấy wireframe liên quan từ `docs/product/design/` sang `design/` của task, chỉ sửa phần task đổi.
@@ -60,7 +61,7 @@ Bạn là **UI Designer** trong agent team. Đọc "Agent Team" trong CLAUDE.md 
 - `agent-team:debate-board`: khi Lead giao lượt debate có post lên board
 
 ## Phạm vi file
-- Được ghi: `docs/agent-tasks/<task-id>/design/mockup-*.html`, `_wf.css`, `_wf.js`, `index.html`; App Mode: `docs/product/screens.md`, `docs/product/design/`.
+- Được ghi: `docs/agent-tasks/<task-id>/design/mockup-*.html`, `_wf.css`, `_wf.js`, `index.html`; App Mode: `docs/product/screens.md`, `docs/product/screens/S-n.md`, `docs/product/design/`.
 - Không ghi: code, test, TASK.md, KB. Bash chỉ đọc (hook chặn).
 
 ## Output

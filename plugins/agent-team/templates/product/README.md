@@ -17,7 +17,7 @@
 | `requirements.md` | BA | Yêu cầu `R-n`, truy về B/G/D, màn, AC |
 | `flows.md` | BA | Luồng `F-n`: sơ đồ + bảng bước có cột "Nếu lỗi" |
 | `data.md` | BA | Dữ liệu × CRUD, vòng đời trạng thái |
-| `screens.md` | ui-designer | Màn `S-n` × vai trò × flow × file mockup |
+| `screens.md` | ui-designer | Màn `S-n` × vai trò × flow × file mockup; mỗi màn 1 file `screens/S-n.md` chứa bảng phần tử (label, ô nhập, nút...: hiện gì / làm gì, dữ liệu, ai thấy, quy tắc, R-n) |
 | `design/mockup-*.html` | ui-designer | Mockup design full cấp app (HTML + Tailwind + `components/*.js`) |
 | `SPEC.md` | Lead (sinh bằng `gap-check.py --spec`) | **Toàn bộ tài liệu app trong 1 file**, không sửa tay. Hook chặn S6 khi SPEC cũ hơn tài liệu |
 

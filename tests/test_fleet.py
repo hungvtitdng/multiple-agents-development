@@ -40,6 +40,7 @@ open(os.path.join(d, "docs", "m1.md"), "w").write("""# M-1
 |---|---|---|---|
 | T-1 | API đăng nhập bằng email | AC-1: sai mật khẩu trả 401 | app/Http/Auth |
 """)
+MOCK = "https://claude.ai/artifact/abc trang 2"
 open(os.path.join(d, ".gitignore"), "w").write(".agent-team/\n.worktrees/\n")
 cfg("APP_BUILD=fleet\n")
 sh("git", "init", "-q", "-b", "master"), sh("git", "config", "user.email", "t@t"), sh("git", "config", "user.name", "t")
@@ -72,13 +73,18 @@ check("mỗi phần tử là 1 task đủ thông tin, module chỉ là nhãn",
           ("task", "20261202-m1-t2", "Màn đăng nhập", "M-1", "M-1/T-2", ["M-1/T-1"], "", "docs/m1.md", "task/20261202-app")])
 proj = os.path.dirname(d)
 fleet_env = {"FLEET_TASK_ID": "A-7", "FLEET_PROJECT_DIR": proj}
-check("có fleet: còn file chưa commit thì không đưa thẻ lên board", run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)[0] == 1)
+code, out = run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)
+check("có fleet: task thiếu cột Mockup thì không đưa thẻ lên board", code == 1 and "Mockup" in out)
+text = open(os.path.join(d, "docs", "m1.md")).read().replace("| File sẽ đụng |", "| File sẽ đụng | Mockup |").replace("|---|---|---|---|", "|---|---|---|---|---|")
+open(os.path.join(d, "docs", "m1.md"), "w").write(text.replace("app/Http/Auth |", "app/Http/Auth | N/A |").replace("mật khẩu | |", f"mật khẩu | | {MOCK} |"))
+check("có fleet: còn file chưa commit thì không đưa thẻ lên board", "chưa commit" in run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)[1])
 sh("git", "add", "."), sh("git", "commit", "-qm", "thiết kế M-1")
 check("có fleet: branch chưa push thì không đưa thẻ lên board", "chưa push" in run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)[1])
 sh("git", "init", "-q", "--bare", os.path.join(proj, "origin.git")), sh("git", "remote", "add", "origin", os.path.join(proj, "origin.git"))
 sh("git", "push", "-q", "origin", "HEAD")
 code, out = run("export", "M-1", "--design", "docs/m1.md", env=fleet_env)
 data = json.load(open(os.path.join(proj, ".fleet", "tasks", "tasks-M-1.json")))
+check("có fleet: thẻ task ghi link artifact + số trang mockup", [t["description"].splitlines()[-1] for t in data] == ["Mockup: N/A", f"Mockup: {MOCK}"])
 check("có fleet: file nằm ở thư mục dự án, task tự mang dự án + repo + thẻ cha",
       {(t["project"], t["repo_dir"], t["parent"]) for t in data} == {(os.path.basename(proj), os.path.basename(d), "A-7")})
 
@@ -89,6 +95,7 @@ open(os.path.join(d, "docs", "product", "APP.md"), "w").write("""## Module
 |---|---|---|---|---|---|---|---|---|---|
 | M-0 | Khung | | | VỪA | | | | | DONE |
 | M-DB | Nền dữ liệu | | M-0 | NHẸ | | | | | DONE |
+| M-SKEL-BE | Khung BE | | M-DB | NHẸ | | | | | TODO |
 | M-1 | Đăng nhập | R-1 | M-DB | NẶNG | | | | | DONE |
 | M-2 | Giỏ hàng | R-2 | M-DB, M-3 | VỪA | | | | | TODO |
 | M-3 | Sản phẩm | R-3 | M-DB | NHẸ | Thấp | | | | TODO |
@@ -105,11 +112,15 @@ open(os.path.join(d, "docs", "product", "requirements.md"), "w").write("""| R | 
 """)
 code, out = run("export", "modules")
 data = json.load(open(os.path.join(d, ".agent-team", "fleet", "modules.json")))
+check("module nền tảng chưa xong cũng là 1 thẻ module, không cần yêu cầu R",
+      (data[0]["module"], data[0]["deps"]) == ("M-SKEL-BE", []) and "Nền tảng của app" in data[0]["description"])
+check("module khác chờ thẻ nền tảng chưa xong", "M-SKEL-BE" in data[-1]["deps"])
+data = [{**m, "deps": [x for x in m["deps"] if x != "M-SKEL-BE"]} for m in data[1:]]
 check("thẻ module mang mô tả: dòng đầu là mã module, kèm loại, ưu tiên, phụ thuộc, từng yêu cầu",
       data[0]["description"] == "Module của app: M-2\nLoại: VỪA · Ưu tiên: Thường · Phụ thuộc: M-DB, M-3\nYêu cầu:\n"
       "- R-2: Yêu cầu: Thêm sản phẩm vào giỏ · Nguồn: B-1 · Vai trò: Khách · Màn: S-3 · AC: 2 AC")
 check("thẻ M-E2E liệt kê mọi yêu cầu", [l[:5] for l in data[-1]["description"].splitlines()[3:]] == ["- R-2", "- R-3", "- R-4"])
-check("export modules: mỗi module chưa xong 1 thẻ loại module, bỏ nền tảng và module đã DONE",
+check("export modules: mỗi module chưa xong 1 thẻ loại module, bỏ module đã DONE",
       [(m["type"], m["module"], m["module_title"], m["kind"], m["deps"]) for m in data]
       == [("module", "M-2", "Giỏ hàng", "VỪA", ["M-3"]), ("module", "M-3", "Sản phẩm", "NHẸ", []), ("module", "M-4", "Thanh toán", "NẶNG", []),
           ("module", "M-E2E", "E2E toàn app", "VỪA", ["M-2", "M-3", "M-4"])])
@@ -122,9 +133,34 @@ out = run("fill")[1]
 check("auto: cùng dữ liệu thì fill mở thiết kế module", "M-3" in out)
 check("fill xếp module ưu tiên Cao trước module Thấp", "M-4" in out and out.index("M-4") < out.index("M-3"))
 cfg("APP_BUILD=fleet\n")
+check("có fleet: logic chưa được gắn cờ OK thì không chia module", "cờ OK" in run("export", "modules", env=fleet_env)[1])
+check("có fleet: chưa có SPEC.md thì chưa báo logic chờ duyệt", run("export", "logic", env=fleet_env)[0] == 1)
+check("không fleet: export logic không ghi file", run("export", "logic")[0] == 0 and not os.path.exists(os.path.join(proj, ".fleet", "questions")))
+fleet_env = {**fleet_env, "FLEET_LOGIC_OK": "1"}
+code, out = run("export", "modules", env=fleet_env)
+check("có fleet: yêu cầu thiếu link artifact ở cột Màn thì không đưa thẻ module lên board", code == 1 and "R-2" in out and "link artifact" in out)
+req = os.path.join(d, "docs", "product", "requirements.md")
+text = open(req).read()
+open(req, "w").write(text.replace("| S-3 |", f"| S-3 ({MOCK}) |").replace("| S-1 |", "| N/A |").replace("| S-4 |", f"| S-4 ({MOCK}) |"))
 sh("git", "add", "."), sh("git", "commit", "-qm", "tài liệu app"), sh("git", "push", "-q", "origin", "HEAD")
 code, out = run("export", "modules", env=fleet_env)
+check("có fleet: màn của thẻ chưa có file spec riêng thì không đưa thẻ lên board", code == 1 and "S-3.md" in out)
+os.makedirs(os.path.join(d, "docs", "product", "screens"))
+for s in ("S-3", "S-4"):
+    open(os.path.join(d, "docs", "product", "screens", f"{s}.md"), "w").write(f"# {s}\n| Phần tử | Loại |\n|---|---|\n| Mua | Nút |\n")
+open(os.path.join(d, "docs", "product", "SPEC.md"), "w").write("# SPEC\n")
+check("có fleet: logic chưa push thì chưa báo chờ duyệt", run("export", "logic", env=fleet_env)[0] == 1)
+sh("git", "add", "."), sh("git", "commit", "-qm", "spec màn"), sh("git", "push", "-q", "origin", "HEAD")
+run("export", "logic", env=fleet_env)
+ready = json.load(open(os.path.join(proj, ".fleet", "questions", "A-7-logic.json")))
+check("có fleet: logic đã push → file báo board chờ duyệt, kèm nhánh + SPEC",
+      (ready["task"], ready["ready"], ready["branch"], ready["spec"], ready["questions"]) == ("A-7", True, "task/20261202-app", "docs/product/SPEC.md", []))
+code, out = run("export", "modules", env=fleet_env)
 data = json.load(open(os.path.join(proj, ".fleet", "tasks", "modules.json")))
+check("có fleet: thẻ module ghi link artifact + số trang của màn", MOCK in next(m for m in data if m["module"] == "M-2")["description"])
+check("thẻ chỉ đính kèm file spec của màn nó đụng",
+      {m["module"]: [(s["path"], "| Mua | Nút |" in s["content"]) for s in m["screens"]] for m in data if m["module"] in ("M-2", "M-3", "M-4")}
+      == {"M-2": [("S-3.md", True)], "M-3": [], "M-4": [("S-4.md", True)]})
 check("có fleet: thẻ module nằm ở thư mục dự án, mang thẻ cha", {(m["project"], m["parent"]) for m in data} == {(os.path.basename(proj), "A-7")})
 
 print(f"\n{total - fail}/{total} passed")

@@ -29,6 +29,11 @@ GOOD = {
     "screens.md": "| S | Màn | Vai trò | Flow | Mockup |\n|---|---|---|---|---|\n"
                   "| S-1 | Đặt lịch | Khách | F-1 | mockup-dat-lich.html |\n"
                   "| S-2 | Lịch ngày | Chủ | F-2 | mockup-lich-ngay.html |\n",
+    "screens/S-1.md": "# S-1: Đặt lịch\n| Phần tử | Loại | Hiện gì / làm gì | Dữ liệu | Ai thấy | Quy tắc | R |\n|---|---|---|---|---|---|---|\n"
+                      "| Giờ hẹn | Ô nhập | Chọn giờ còn trống | Lịch | Khách | Không chọn giờ đã qua | R-1 |\n"
+                      "| Đặt lịch | Nút | Lưu lịch hẹn, báo thành công | | Khách | Khoá khi chưa chọn giờ | R-1 |\n",
+    "screens/S-2.md": "# S-2: Lịch ngày\n| Phần tử | Loại | Hiện gì / làm gì | Dữ liệu | Ai thấy | Quy tắc | R |\n|---|---|---|---|---|---|---|\n"
+                      "| Danh sách lịch | Bảng | Lịch hẹn trong ngày theo giờ | Lịch | Chủ | | N/A |\n",
     "design/mockup-dat-lich.html": '<title>Đặt lịch</title><main class="page" data-r="R-1">Đặt lịch</main><aside class="guide">Ghi chú</aside>',
     "design/mockup-lich-ngay.html": '<title>Lịch ngày</title><main class="page">Lịch</main><aside class="guide">Ghi chú</aside>',
     "design/index.html": '<a href="mockup-dat-lich.html">Đặt lịch</a> <a href="mockup-lich-ngay.html#rong">Lịch ngày</a>',

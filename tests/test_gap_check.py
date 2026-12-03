@@ -82,7 +82,11 @@ cases = [
     ("yêu cầu trỏ màn không có", {"requirements.md": GOOD["requirements.md"].replace("| S-2 |", "| S-9 |")}, "requirements"),
     ("yêu cầu thiếu AC", {"requirements.md": GOOD["requirements.md"].replace("| job gửi SMS |", "| |")}, "requirements"),
     ("flow thiếu nhánh lỗi", {"flows.md": GOOD["flows.md"].replace("Không có: chỉ đọc", "")}, "flows"),
-    ("màn mồ côi", {"screens.md": GOOD["screens.md"] + "| S-3 | Cài đặt | Chủ | F-2 | mockup-dat-lich.html |\n"}, "screens"),
+    ("màn mồ côi", {"screens.md": GOOD["screens.md"] + "| S-3 | Cài đặt | Chủ | F-2 | mockup-dat-lich.html |\n"}, "screens.md: màn"),
+    ("phần tử không ghi làm gì", {"screens/S-1.md": GOOD["screens/S-1.md"].replace("Lưu lịch hẹn, báo thành công", "")}, "screens.md: phần tử"),
+    ("phần tử không ghi ai thấy", {"screens/S-2.md": GOOD["screens/S-2.md"].replace("| Lịch | Chủ |", "| Lịch | |")}, "screens.md: phần tử"),
+    ("phần tử không gắn yêu cầu", {"screens/S-2.md": GOOD["screens/S-2.md"].replace("| N/A |", "| |")}, "screens.md: phần tử"),
+    ("phần tử trỏ yêu cầu không có", {"screens/S-1.md": GOOD["screens/S-1.md"].replace("chưa chọn giờ | R-1 |", "chưa chọn giờ | R-99 |")}, "screens.md: phần tử"),
     ("màn chưa có file mockup", {"screens.md": GOOD["screens.md"].replace("mockup-lich-ngay", "mockup-khong-co")}, "screens"),
     ("vai trò không có trên màn", {"requirements.md": GOOD["requirements.md"].replace("| Chủ | S-2 |", "| Chủ, Lễ tân | S-2 |")}, "vai trò"),
     ("CRUD còn ô trống", {"data.md": GOOD["data.md"].replace("| KHÔNG: chỉ huỷ |", "| |")}, "data"),
@@ -101,6 +105,8 @@ check("index.html thiếu link tới màn -> thiếu", (code, bad(rows, "prototy
 code, rows = run(fresh({"design/mockup-dat-lich.html": '<a href="mockup-lich-ngay.html#loi">Lưu</a><a href="#rong">x</a><aside class="guide"></aside>'}))
 check("link sang màn khác kèm #trạng thái -> đủ", code, 0)
 
+code, rows = run(fresh(drop=("screens/S-2.md",)))
+check("màn chưa có file spec riêng -> thiếu", (code, bad(rows, "screens.md: phần tử")), (1, True))
 code, rows = run(fresh(drop=("screens.md",)))
 check("không có screens.md -> thiếu", (code, bad(rows, "screens")), (1, True))
 code, rows = run(fresh({"APP.md": GOOD["APP.md"].replace("APPROVED", "TODO")}), "--gate")
