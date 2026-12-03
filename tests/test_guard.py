@@ -1214,6 +1214,20 @@ for desc, conf, tool, ti, exp in [
     total += 1
     print(f"{'PASS' if got == exp else 'FAIL'}  {desc}  (expect {exp}, got {got})")
 
+apl = os.path.join(ap, ".claude", "agent-team.local.config")
+for desc, local, tool, ti, exp in [
+    ("duyệt cấu hình: hệ thống ngoài ghi ok vào config riêng của máy → gọi agent được", "CONFIG_APPROVED=ok\n", "Agent", scout, OK),
+    ("duyệt cấu hình: config riêng của máy không có ok → vẫn chặn", "X=1\n", "Agent", scout, B),
+    ("duyệt cấu hình: Lead tự ghi ok vào config riêng của máy bị chặn", "X=1\n", "Bash", {"command": "echo CONFIG_APPROVED=ok >> .claude/agent-team.local.config"}, B),
+]:
+    open(apc, "w").write("CONFIG_APPROVED=\n")
+    open(apl, "w").write(local)
+    got = run(tool, ti, None, ap)
+    fail += got != exp
+    total += 1
+    print(f"{'PASS' if got == exp else 'FAIL'}  {desc}  (expect {exp}, got {got})")
+os.remove(apl)
+
 dbm = make_repo()
 dbw = os.path.join(dbm, ".worktrees", "t9")
 sh(dbm, "git", "worktree", "add", "-q", dbw, "-b", "task/t9")

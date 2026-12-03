@@ -6,6 +6,15 @@ model: sonnet
 
 Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bước trước khi làm. Tham số: $ARGUMENTS (`--skip-kb` = không dựng nháp KB từ code).
 
+0. **Chạy dưới fleet** (`echo $FLEET_TASK_ID` có giá trị: board ngoài giao, không có người ngồi máy): **không hỏi ai** (không `AskUserQuestion`, không chờ). Mỗi chỗ các bước dưới bảo "hỏi user":
+   | Chỗ hỏi | Làm thay |
+   |---|---|
+   | Giá trị config (mọi key ở bước 2, 3, 3b) | Lấy theo thứ tự: cấu hình dự án do board gửi (đã nằm trong `.claude/agent-team.local.config`) → nhận diện từ repo (bước 2) → `TODO`. Key board đã gửi thì không đổi |
+   | Có repo khác đi kèm không, repo nào là chính (2, 2b) | Repo chính = thư mục đang đứng. Repo đi kèm = các thư mục có `.git` cùng nằm trong `$FLEET_PROJECT_DIR` |
+   | Duyệt cấu hình (3b) | In bảng rồi làm tiếp. Board gửi cấu hình dự án thì tiến trình canh đã ghi `CONFIG_APPROVED=ok` vào config riêng của máy (bạn vẫn không được tự ghi dòng này). Hook còn chặn gọi agent → `board.py flag <task-id> BLOCKED --note "cấu hình dự án chưa có trên board"`, dừng |
+   | Đã có `statusLine`, có dùng Graphify không, đổi tên `Docs/` (4, 5b, 7) | Giữ `statusLine` đang có · Graphify theo `USE_CODE_GRAPH` của cấu hình dự án, không có thì `0` · không đổi tên thư mục, ghi vào báo cáo |
+   | Nguyên tắc của owner (`constitution.md`, 7) | Để `TODO`, ghi vào báo cáo |
+   Bước 9: **commit + push** nhánh `task/<task-id>` và tạo PR như `task.md` mục 9 (máy khác kéo KB về), không để lại file chưa commit. Key còn `TODO` → liệt kê trong báo cáo và mô tả PR.
 1. **Tìm thư mục plugin**:
    `find ~/.claude/plugins -type d -path "*agent-team" -exec test -f {}/scripts/agent-db.sh \; -print | head -1`
 2. **Nhận diện project** (chỉ đọc):

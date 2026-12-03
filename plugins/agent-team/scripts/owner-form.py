@@ -3,7 +3,9 @@
 
 Dùng (Lead chạy, trong project):
   owner-form.py build  [thư mục project]          → docs/product/QnA-v<n>.xlsx
-  owner-form.py import <file .xlsx|.csv> [project] → ghi câu trả lời vào questions.md, defaults.md
+  owner-form.py import <file .xlsx|.csv|.json> [project] → ghi câu trả lời vào questions.md, defaults.md
+                                                    (.json: [{"id": "Q-1", "answer": "OK"}], hệ thống ngoài gửi về)
+  Có biến FLEET_PROJECT_DIR + FLEET_TASK_ID: build ghi thêm câu hỏi vào <thư mục dự án>/.fleet/questions/<mã thẻ>-v<n>.json
   owner-form.py json   [thư mục project]          → in JSON các câu đang chờ trả lời (hệ thống ngoài đọc thay file .xlsx)
   --dir=<thư mục>: module mới trong app đang chạy (vd --dir=docs/product/modules/thanh-toan), cổng đọc ở MODULE.md
 
@@ -295,6 +297,12 @@ def read_xlsx(path):
     return rows
 
 
+def read_json(path):
+    data = json.load(open(path, encoding="utf-8"))
+    return [{"B": "Câu hỏi", "D": "duyệt", "F": "Mã"}] + [{"F": str(x.get("id", "")), "D": str(x.get("answer", ""))}
+                                                         for x in (data.get("answers", []) if isinstance(data, dict) else data)]
+
+
 def read_csv(path):
     with open(path, encoding="utf-8-sig", newline="") as f:
         return [{COLS[k]: (v or "").strip() for k, v in enumerate(r[:6])} for r in csv.reader(f)]
@@ -321,6 +329,7 @@ def cmd_build(root):
     n = 1 + max(nums, default=0)
     out = os.path.join(root, P, f"QnA-v{n}.xlsx")
     write_xlsx(out, app_name(root), [(SECTIONS[0][1], SECTIONS[0][2], own), (SECTIONS[1][1], SECTIONS[1][2], dev)])
+    sent = fleet_questions(root, n, qs, ds)
     qp, dp = os.path.join(root, P, "questions.md"), os.path.join(root, P, "defaults.md")
     upd = {q[0]: {"trạng thái": f"CHỜ {who}"} for who, v in qs.items() for q in v}
     if upd:
@@ -328,20 +337,35 @@ def cmd_build(root):
     if ds:
         patch(dp, "d", ["d", "owner chọn"], {d[0]: {"owner chọn": "CHỜ OWNER"} for d in ds})
     print(f"{os.path.relpath(out, root)}: A. Owner {len(qs['OWNER'])} câu + {len(ds)} mặc định · "
-          f"B. Dev {len(dev)} câu. Gửi file + thư mục {P}/design/ (mockup) cho owner (mục A) và dev (mục B).")
+          f"B. Dev {len(dev)} câu. " + (f"Câu hỏi đã ghi vào {sent}: tiến trình canh đưa lên thẻ, người trả lời bằng comment. DỪNG chờ."
+                                        if sent else f"Gửi file + thư mục {P}/design/ (mockup) cho owner (mục A) và dev (mục B)."))
     return 0
+
+
+def json_rows(qs, ds):
+    row = lambda who, r: {"id": r[0], "who": who, "question": r[1], "screens": r[2], "suggest": r[3], "group": r[4]}
+    return [row(who, r) for who in ("OWNER", "DEV") for r in by_group(qs[who])] + [row("OWNER", r) for r in by_group(ds)]
+
+
+def fleet_questions(root, n, qs, ds):
+    project_dir, task = os.environ.get("FLEET_PROJECT_DIR", ""), os.environ.get("FLEET_TASK_ID", "")
+    if not project_dir or not task:
+        return ""
+    out = os.path.join(project_dir, ".fleet", "questions", f"{task}-v{n}.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump({"task": task, "round": n, "app": app_name(root), "questions": json_rows(qs, ds)}, f, ensure_ascii=False, indent=2)
+    return out
 
 
 def cmd_json(root):
     qs, ds, errs = form_rows(root)
-    row = lambda who, r: {"id": r[0], "who": who, "question": r[1], "screens": r[2], "suggest": r[3], "group": r[4]}
-    rows = [row(who, r) for who in ("OWNER", "DEV") for r in by_group(qs[who])] + [row("OWNER", r) for r in by_group(ds)]
-    print(json.dumps({"app": app_name(root), "questions": rows, "errors": errs}, ensure_ascii=False, indent=2))
+    print(json.dumps({"app": app_name(root), "questions": json_rows(qs, ds), "errors": errs}, ensure_ascii=False, indent=2))
     return 0
 
 
 def cmd_import(root, path):
-    rows = read_xlsx(path) if path.lower().endswith(".xlsx") else read_csv(path)
+    rows = read_xlsx(path) if path.lower().endswith(".xlsx") else read_json(path) if path.lower().endswith(".json") else read_csv(path)
     hdr = next((k for k, r in enumerate(rows) if gc.clean(r.get("B", "")).lower().startswith("câu hỏi")), None)
     if hdr is None:
         sys.stderr.write("owner-form: không thấy dòng tiêu đề 'Câu hỏi' trong file\n")

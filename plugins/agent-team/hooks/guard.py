@@ -695,7 +695,7 @@ def config_approved(cwd):
     if not root:
         return True
     m = APPROVE_RE.search(open(os.path.join(root, ".claude", "agent-team.config"), encoding="utf-8", errors="ignore").read())
-    return not m or m.group(1).lower() in ("ok", "yes", "1")
+    return not m or cfg_value(root, "CONFIG_APPROVED").lower() in ("ok", "yes", "1")
 
 
 def check_config_approval(tool, ti, cwd):
