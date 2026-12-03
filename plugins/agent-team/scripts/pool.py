@@ -8,7 +8,7 @@ Config (.claude/agent-team.config, đọc lại mỗi lần chạy → đổi l�
 Lead:
   module <M-n> [--kind NHẸ|VỪA|NẶNG] [--state DESIGN|SPLIT|DONE] [--title ..]
   add <M-n/T-k> --task-id <id> --title ".." [--deps "M-1/T-1,M-2/T-3"] [--clarity RÕ|VỪA|NHIỀU]   (chỉ khi module đã chia task)
-  fill            mở worktree cho task READY tới đủ MAX_PARALLEL (in việc Lead làm tiếp)
+  fill            mở worktree cho task READY tới đủ MAX_PARALLEL (in việc Lead làm tiếp); module theo cột Ưu tiên (Cao / Thường / Thấp) rồi thứ tự bảng Module
   set <M-n/T-k> <RUNNING|GAP|FIX|BLOCKED|MERGE_WAIT> [--note ".."]
   commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   agent xong: add file vùng của role + commit `[role] task-id: mô tả`, 1 dòng kết quả
   merge-begin <M-n/T-k>    rebase branch task lên branch phiên, squash 1 commit, merge --ff-only; conflict → --abort, FIX
@@ -22,7 +22,9 @@ Team (Phase B / C):
   claim <M-n>     nhận module: branch task/YYYYMMDD-<DEV_ID>-m<n> từ origin/BASE_BRANCH, ghi Người chạy, push
   reconcile       dọn clone / khoá sót khi phiên tắt ngang; task có branch đã nằm trong branch phiên (user merge tay) → DONE + dọn worktree
   sync            đồng bộ origin/BASE_BRANCH vào branch hiện tại (conflict → --abort, báo file)
-  export <M-n> --design <file thiết kế>  APP_BUILD=fleet: task con → .agent-team/fleet/<M-n>.json + đẩy lên board (FLEET_URL, FLEET_TOKEN trong file secret)
+  export modules                         module của app (trừ nền tảng) → modules.json: mỗi module 1 thẻ loại module
+  export <M-n> --design <file thiết kế>  task con mang nhãn M-n → tasks-<M-n>.json
+                                         file nằm ở <thư mục dự án>/.fleet/tasks/ (fleet: tiến trình canh gửi lên board) hoặc .agent-team/fleet/ (không fleet)
   merge-check [--onto <nhánh>]  trước merge: rebase lên nhánh đích, JSON MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT
   status | resume
 """
@@ -36,7 +38,6 @@ import sqlite3
 import subprocess
 import sys
 import time
-import urllib.request
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS pool (
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS pool_modules (
 """
 SLOT_STATES = ("RUNNING", "FIX", "GAP")  # chiếm chỗ (worktree đang làm)
 STATES = ("WAIT", "RUNNING", "GAP", "FIX", "BLOCKED", "MERGE_WAIT", "MERGING", "DONE")
+PRIORITIES = ("Cao", "Thường", "Thấp")
 LABEL_RE = re.compile(r"^M-(\d+|E2E|DB|SKEL(?:-BE|-FE)?)/T-\d+$")
 
 
@@ -227,8 +229,8 @@ def plan_fill(db, root):
     debating = db.execute("SELECT count(*) FROM pool_modules WHERE state='DESIGN'").fetchone()[0]
     free = limit - tasks - debating
     rows, _ = app_rows(root)
-    order = [x["M"] for x in rows] + [m["module"] for m in db.execute("SELECT module FROM pool_modules ORDER BY ord")
-                                     if m["module"] not in {x["M"] for x in rows}]
+    order = [x["M"] for x in sorted(rows, key=priority_rank)] + [m["module"] for m in db.execute("SELECT module FROM pool_modules ORDER BY ord")
+                                                                 if m["module"] not in {x["M"] for x in rows}]
     start_t, start_d, wait_d = [], [], []
     miss = missing_tables(root)  # thiếu migration → chỉ M-0 / M-DB chạy, module khác chờ nền dữ liệu
     mdb_open = any(x["M"] == "M-DB" for x in rows) and mod_state(db, root, "M-DB", rows) != "DONE"
@@ -243,13 +245,22 @@ def plan_fill(db, root):
                 if free > 0 and is_ready(db, r, root):
                     start_t.append(r)
                     free -= 1
-        elif st == "WAIT" and rows and m != "M-0" and module_deps_ok(db, root, m, "design"):
+        elif st == "WAIT" and rows and m != "M-0" and not (fleet(root) and not foundation(m)) and module_deps_ok(db, root, m, "design"):
             if debating + len(start_d) >= maxdeb or free <= 0:
                 wait_d.append(m)
             else:
                 start_d.append(m)
                 free -= 1
     return start_t, start_d, wait_d
+
+
+def priority(row):
+    p = row.get("Ưu tiên", "").strip().capitalize()
+    return p if p in PRIORITIES else "Thường"
+
+
+def priority_rank(row):
+    return -1 if foundation(row["M"]) else PRIORITIES.index(priority(row))
 
 
 def fleet(root):
@@ -260,37 +271,80 @@ def foundation(m):
     return m in ("M-0", "M-DB") or m.startswith("M-SKEL")
 
 
+def fleet_base(root):
+    project_dir = os.environ.get("FLEET_PROJECT_DIR", "")
+    repo_dir = os.path.relpath(os.path.realpath(root), os.path.realpath(project_dir)) if project_dir else ""
+    return {"project": os.path.basename(project_dir), "repo_dir": "" if repo_dir == "." else repo_dir,
+            "parent": os.environ.get("FLEET_TASK_ID", ""), "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1]}
+
+
+def fleet_write(root, name, cards):
+    project_dir = os.environ.get("FLEET_PROJECT_DIR", "")
+    out_dir = os.path.join(project_dir, ".fleet", "tasks") if project_dir else os.path.join(root, ".agent-team", "fleet")
+    path = os.path.join(out_dir, name)
+    os.makedirs(out_dir, exist_ok=True)
+    open(path, "w", encoding="utf-8").write(json.dumps(cards, ensure_ascii=False, indent=2) + "\n")
+    return path
+
+
+def table_rows(text, key_re):
+    head, out = [], {}
+    for line in text.splitlines():
+        c = [x.strip() for x in line.strip().strip("|").split("|")] if line.strip().startswith("|") else []
+        if not c:
+            head = []
+        elif not head:
+            head = c
+        elif re.match(key_re, c[0]):
+            out[c[0]] = [f"{h}: {v}" for h, v in zip(head[1:], c[1:]) if v]
+    return out
+
+
+def module_description(root, x, reqs):
+    ids = sorted(reqs, key=lambda r: int(r[2:])) if re.search(r"tất cả", x.get("Gồm R", ""), re.I) else re.findall(r"R-\d+", x.get("Gồm R", ""))
+    lost = [r for r in ids if not reqs.get(r)]
+    if lost or not ids:
+        die(f"{x['M']}: " + (f"{', '.join(lost)} không có trong docs/product/requirements.md" if lost else "cột Gồm R trống") + " → thẻ module thiếu mô tả")
+    return "\n".join([f"Module của app: {x['M']}", f"Loại: {x.get('Loại', '')} · Ưu tiên: {priority(x)} · Phụ thuộc: {x.get('Phụ thuộc', '') or 'không'}",
+                      "Yêu cầu:"] + [f"- {r}: " + " · ".join(reqs[r]) for r in ids])
+
+
+def cmd_export_modules(db, root):
+    table = app_rows(root)[0]
+    rows = [x for x in table if not foundation(x["M"]) and mod_state(db, root, x["M"], table) != "DONE"]
+    if not rows:
+        die(f"bảng Module trong {APP_MD} không còn module nào ngoài nền tảng")
+    base, names = fleet_base(root), [x["M"] for x in rows]
+    reqs = table_rows(show(root, "", "docs/product/requirements.md"), r"^R-\d+$")
+    app = base["branch"].split("/")[-1]
+    cards = [{"type": "module", **base, "ref": f"{app}-{x['M'].lower()}", "title": f"{x['M']} {x['Module']}",
+              "description": module_description(root, x, reqs), "module": x["M"], "module_title": x["Module"], "kind": x.get("Loại", ""), "priority": priority(x),
+              "deps": [d for d in (names if x["deps"] == ["*"] else x["deps"]) if d in names and d != x["M"]]} for x in rows]
+    path = fleet_write(root, "modules.json", cards)
+    print(f"Đã ghi {len(cards)} module vào {path}: có fleet thì tiến trình canh gửi lên board, không thì Lead đọc file này để thiết kế + chia task từng module")
+
+
 def cmd_export(db, root, a):
-    """APP_BUILD=fleet: task con của 1 module → .agent-team/fleet/<M-n>.json, có FLEET_URL + FLEET_TOKEN thì đẩy lên board."""
+    if a.module == "modules":
+        return cmd_export_modules(db, root)
     rows = db.execute("SELECT * FROM pool WHERE module=? ORDER BY ord", (a.module,)).fetchall()
     if not rows:
         die(f"{a.module} chưa có task (pool.py add)")
-    if not os.path.isfile(os.path.join(root, a.design)):
+    if not a.design or not os.path.isfile(os.path.join(root, a.design)):
         die(f"không thấy file thiết kế {a.design}")
-    data = {"parent": os.environ.get("FLEET_TASK_ID", ""), "module": a.module, "design": a.design,
-            "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1],
-            "tasks": [{"label": r["label"], "task_id": r["task_id"], "title": r["title"], "clarity": r["clarity"] or "",
-                       "deps": [x.strip() for x in (r["deps"] or "").split(",") if x.strip()]} for r in rows]}
-    path = os.path.join(root, ".agent-team", "fleet", f"{a.module}.json")
-    rel = os.path.relpath(path, root)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    body = json.dumps(data, ensure_ascii=False, indent=2)
-    open(path, "w", encoding="utf-8").write(body + "\n")
-    env = ticket_env(root)
-    url, token = env.get("FLEET_URL", "").rstrip("/"), env.get("FLEET_TOKEN", "")
-    if not (url and token):
-        print(f"Đã ghi {rel} ({len(rows)} task). Chưa có FLEET_URL + FLEET_TOKEN trong file secret của máy: chưa đẩy lên board")
-        return
-    req = urllib.request.Request(f"{url}/api/machine/subtasks", data=body.encode(), method="POST",
-                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as res:
-            res.read()
-    except OSError as e:
-        die(f"đẩy {a.module} lên board lỗi: {e} (file còn ở {rel}, chạy lại pool.py export {a.module} --design {a.design})")
-    db.execute("UPDATE pool SET note='fleet' WHERE module=?", (a.module,))
-    db.commit()
-    print(f"Đã đẩy {len(rows)} task của {a.module} lên board")
+    split = table_rows(open(os.path.join(root, a.design), encoding="utf-8").read(), r"^(M-\S+/)?T-\d+$")
+    desc = {r["label"]: split.get(r["label"]) or split.get(r["label"].split("/")[1]) for r in rows}
+    lost = [k for k, v in desc.items() if not v]
+    if lost:
+        die(f"{a.design}: bảng \"Chia task\" thiếu dòng (hoặc dòng trống) của {', '.join(lost)} → task thiếu mô tả")
+    mod = db.execute("SELECT title FROM pool_modules WHERE module=?", (a.module,)).fetchone()
+    base = fleet_base(root)
+    prio = priority(next((x for x in app_rows(root)[0] if x["M"] == a.module), {}))
+    tasks = [{"type": "task", **base, "ref": r["task_id"], "title": r["title"], "description": "\n".join(desc[r["label"]]),
+              "module": a.module, "module_title": (mod["title"] if mod else "") or "", "label": r["label"], "design": a.design, "priority": prio,
+              "deps": [x.strip() for x in (r["deps"] or "").split(",") if x.strip()], "clarity": r["clarity"] or ""} for r in rows]
+    path = fleet_write(root, f"tasks-{a.module}.json", tasks)
+    print(f"Đã ghi {len(tasks)} task vào {path}: có fleet thì tiến trình canh gửi lên board ở lượt poll kế rồi xoá file")
 
 
 def max_parallel(root):
@@ -1530,8 +1584,8 @@ def main(argv=None):
     bt.add_argument("ids", nargs="*"), bt.add_argument("--base")
     bt.add_argument("--mine", action="store_true", help="lấy danh sách ticket bằng TICKET_LIST_CMD"), bt.add_argument("--dry", action="store_true", help="chỉ in danh sách, không mở phiên")
     bt.add_argument("--watch", action="store_true"), bt.add_argument("--interval", type=int, default=60)
-    ex = sp.add_parser("export", help="APP_BUILD=fleet: ghi task con của 1 module ra JSON và đẩy lên board")
-    ex.add_argument("module"), ex.add_argument("--design", required=True)
+    ex = sp.add_parser("export", help="`modules`: ghi danh sách module của app ra file · `M-n --design <file>`: ghi task con của module ra file (fleet: tiến trình canh gửi lên board)")
+    ex.add_argument("module"), ex.add_argument("--design")
     mc = sp.add_parser("merge-check", help="trước merge: rebase lên nhánh đích, in JSON MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT")
     mc.add_argument("--onto")
     w = sp.add_parser("wait")

@@ -16,6 +16,8 @@ sửa / thêm nhỏ, 1 task là xong ──────────────�
 tính năng cỡ module: nhiều màn, luồng mới, quyền mới, chia nhiều task ─► /agent-team:module
 app mới, chưa có code ──────────────────────────────────────► /agent-team:app
 ```
+**Module của app đã chốt** (`$ARGUMENTS` bắt đầu bằng `M-<n>` hoặc có dòng `Module của app: M-<n>`, có `docs/product/APP.md` với dòng M-<n> trong bảng Module; thường do board ngoài giao): không làm lệnh này. Làm theo `app.md` mục 10 Phase C cho đúng module đó (như `task.md` mục 0 bước 7), không intake, không form owner, không mockup mới.
+
 **Làm theo `app.md` của plugin** (đọc trước), trừ các điểm khác dưới đây:
 
 | | App (`app.md`) | Module (lệnh này) |

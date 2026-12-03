@@ -1,13 +1,27 @@
+# Release notes - 02/12/2026 (v0.58.0 - fleet 3 tầng App → Module → Task)
+
+## Thay đổi
+- `pool.py export modules`: ghi module của app (trừ nền tảng, trừ module đã DONE) vào `modules.json`, mỗi module 1 phần tử `type: module`.
+- `APP_BUILD=fleet`: máy chạy `/agent-team:app` dừng sau Phase B + `export modules`, không thiết kế module. Máy nhận thẻ module (`/agent-team:module M-<n>` hoặc `/agent-team:task M-<n>`) thiết kế + chia task + `export M-<n>` rồi dừng.
+- `APP_BUILD=auto` / `manual`: vẫn ghi `modules.json` và `tasks-<M-n>.json` vào `.agent-team/fleet/`, Lead đọc file để làm tiếp.
+- `pool.py export M-<n>`: `--design` vẫn bắt buộc; `export modules` không cần.
+- File export: mọi thẻ module và task có `description`. Module: từng `R-n` chép từ `docs/product/requirements.md`. Task: dòng `T-k` của bảng "Chia task" trong file thiết kế. Thiếu → `pool.py export` từ chối và nêu tên.
+- `task.md`: task LỚN vẫn là 1 task (debate đầy đủ), bỏ chữ "chia task" ở dòng LỚN. Chia task con chỉ có ở module.
+- Bảng Module trong `APP.md` thêm cột `Ưu tiên` (`Cao` / `Thường` / `Thấp`, trống = `Thường`): `pool.py fill` cấp slot theo cột này rồi mới theo thứ tự dòng; file export thêm trường `priority`. App đang chạy: thêm cột vào bảng nếu muốn dùng, không thêm thì chạy như cũ.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 02/12/2026 (v0.57.0 - APP_BUILD=fleet, đẩy task con lên board)
 
 ## Thay đổi
 - `APP_BUILD=fleet`: máy chạy `/agent-team:app` chỉ thiết kế + chia task từng module, không chạy task code của module.
-- `pool.py export <M-n> --design <file>`: ghi `.agent-team/fleet/<M-n>.json`, có `FLEET_URL` + `FLEET_TOKEN` thì `POST <FLEET_URL>/api/machine/subtasks` (Bearer token, body = nội dung file).
+- `pool.py export <M-n> --design <file>`: ghi danh sách task con (mỗi task mang nhãn module: `module` + `module_title`) vào `$FLEET_PROJECT_DIR/.fleet/tasks/tasks-<M-n>.json` (không có biến này: `.agent-team/fleet/`). Tiến trình canh của fleet gửi lên board rồi xoá.
 - `/agent-team:task` nhận task con do board giao: yêu cầu có `Loại: ĐÃ CHIA`, `Thiết kế module:`, `Nhãn:`.
 
 ## Cần làm tay
 - `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
-- Dùng fleet: `APP_BUILD=fleet` trong config; `FLEET_URL=`, `FLEET_TOKEN=` trong file secret của máy (cùng file với `JIRA_TOKEN`).
+- Dùng fleet: `APP_BUILD=fleet` trong `.claude/agent-team.config`.
 
 # Release notes - 02/12/2026 (v0.56.0 - kiểm trước merge, 3 cờ mới)
 
