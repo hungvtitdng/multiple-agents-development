@@ -41,9 +41,9 @@ Bạn là **UI Designer** trong agent team. Đọc "Agent Team" trong CLAUDE.md 
 3. Phương án đổi sau debate → sửa wireframe cho khớp phương án đã chốt.
 4. Màu / font / component theo `docs/product/ui/design-system.md`; chưa có (task lẻ) → theo giao diện hiện tại của dự án (theme, component có sẵn). FE chuyển mockup sang code, nên mockup phải là bản cuối, không phải bản phác.
 
-## Chế độ review UI/UX (M-SKEL-FE, Lead nói rõ khi giao)
+## Chế độ review UI/UX (task dựng màn từ mockup đã duyệt, Lead nói rõ khi giao)
 - Chụp app chạy thật và mockup `docs/product/design/` **cùng màn × cùng `VIEWPORTS` × mọi trường hợp** (Playwright có sẵn), so cạnh nhau: bố cục, màu, cỡ chữ, khoảng cách, component, chức năng, trạng thái, luồng giữa các màn. Mockup là chuẩn: app khác mockup là lệch.
-- Ghi `docs/product/ui/review.md`: mỗi màn `PASS` hoặc danh sách lệch (cụ thể: chỗ nào, nên là gì, ảnh). Không sửa code.
+- Ghi `design/ui-review.md` của task: mỗi màn `PASS` hoặc danh sách lệch (cụ thể: chỗ nào, nên là gì, ảnh). Không sửa code.
 
 ## Chế độ App Mode (`/agent-team:app`, Lead nói rõ khi giao)
 - Vẽ **trước khi hỏi owner**, theo nháp của BA. Chỗ phụ thuộc Q-n chưa chốt → vẽ theo đề xuất, ghi chú ở bảng phải "Đang vẽ theo đề xuất, chờ anh/chị xác nhận trong form" + `data-q="Q-n"` (không in mã). Sau khi owner trả lời → sửa theo, bỏ ghi chú.

@@ -89,7 +89,7 @@ run("set", "M-2/T-1", "MERGE_WAIT")
 code, out = run("merge-begin", "M-2/T-1")
 check("task xoá cột bảng chung (idps) → chặn merge, bảo GAP + --allow-schema-change", code == 1 and "đổi / xoá bảng chung" in out and "idps" in out)
 code, out = run("merge-begin", "M-2/T-1", "--allow-schema-change")
-check("Lead đã duyệt GAP → --allow-schema-change merge được", code == 0 and "merge-end" in out)
+check("Lead đã duyệt GAP → --allow-schema-change merge được, đổi bảng chung luôn phải IT", code == 0 and "merge-end" in out and "vì đổi / xoá bảng chung" in out)
 run("merge-end", "M-2/T-1", "fail", "--note", "thử")
 
 run("add", "M-3/T-1", "--task-id", "m3-t1", "--title", "Báo cáo"), run("module", "M-3", "--state", "SPLIT")
@@ -100,8 +100,7 @@ w("database/migrations/0005_create_reports_table.php", "<?php Schema::create('re
 sh(wt3, "git", "add", "."), sh(wt3, "git", "commit", "-qm", "[backend-dev] m3-t1: thêm")
 run("set", "M-3/T-1", "MERGE_WAIT")
 code, out = run("merge-begin", "M-3/T-1")
-check("thêm cột vào bảng chung + bảng riêng mới: không chặn", code == 0 and "merge-end" in out)
-run("merge-end", "M-3/T-1", "pass")
+check("thêm cột vào bảng chung + bảng riêng mới: không chặn, không chạm task khác → bỏ IT", code == 0 and "bỏ integration test" in out)
 
 app = open(os.path.join(d, "docs/product/APP.md")).read()
 w("docs/product/APP.md", app + "| M-SKEL | Khung file | | M-DB | NHẸ | | | | TODO |\n| M-4 | Tài khoản | R-4 | M-DB | VỪA | | | | TODO |\n")

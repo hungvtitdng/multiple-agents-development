@@ -24,6 +24,8 @@
 - Thẻ module do board giao: việc phải làm lấy từ mô tả thẻ, không tra `APP.md` (`APP.md` chỉ là nguồn khi chạy tại máy). Thiếu mockup / schema / code khung trên nhánh gốc → `BLOCKED`.
 - `task.md`: task LỚN vẫn là 1 task (debate đầy đủ), bỏ chữ "chia task" ở dòng LỚN. Chia task con chỉ có ở module.
 - Bảng Module trong `APP.md` thêm cột `Ưu tiên` (`Cao` / `Thường` / `Thấp`, trống = `Thường`): `pool.py fill` cấp slot theo cột này rồi mới theo thứ tự dòng; file export thêm trường `priority`. App đang chạy: thêm cột vào bảng nếu muốn dùng, không thêm thì chạy như cũ.
+- `pool.py merge-begin`: chỉ chạy integration test khi task chạm code đã merge từ lúc nó bắt đầu (cùng điều kiện `CAN_IT` của `merge-check`: cùng file, cùng thư mục, cùng module, cùng bảng DB, file gọi nhau, migration sửa / xoá). Không chạm → tự `merge-end pass`, `fill` không bị chặn. M-E2E và task `--allow-schema-change` luôn IT.
+- M-SKEL-FE chỉ còn phần dùng chung: nền (theme, layout, route + trang rỗng mọi màn) và component chung. Mỗi màn do task của module chủ chuyển từ mockup (FE ∥ BE, mock rồi nối thật trong cùng task), `ui-designer` so màn với mockup ở S5 của task. Bỏ DEMO 2 (nhánh `demo-ui`). App đã xong M-SKEL-FE không đổi gì: màn đã có trong code thì task chỉ đối chiếu + bổ sung như cũ.
 
 ## Cần làm tay
 - `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.

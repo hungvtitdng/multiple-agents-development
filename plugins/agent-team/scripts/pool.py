@@ -12,6 +12,7 @@ Lead:
   set <M-n/T-k> <RUNNING|GAP|FIX|BLOCKED|MERGE_WAIT> [--note ".."]
   commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   agent xong: add file vùng của role + commit `[role] task-id: mô tả`, 1 dòng kết quả
   merge-begin <M-n/T-k>    rebase branch task lên branch phiên, squash 1 commit, merge --ff-only; conflict → --abort, FIX
+                           task không chạm code đã merge từ lúc nó bắt đầu (cùng điều kiện CAN_IT của merge-check) → bỏ IT, tự merge-end pass
   merge-end <M-n/T-k> pass|fail [--note ".."]   pass: xoá worktree + DONE; fail: lùi commit, FIX
   wait [--interval 30] [--max 540]   exit 0 có việc (kể cả develop có commit mới) · 3 agent treo · 4 hết giờ chờ
 Nền dữ liệu:
@@ -807,6 +808,8 @@ def cmd_merge_begin(db, root, a):
         die(f"worktree {r['worktree']} còn thay đổi chưa commit: pool.py commit trước")
     _, head = git(root, "rev-parse", "HEAD")
     sq = squash_task(wt, head, r["task_id"])
+    base = fork_point(root, r["branch"], head)
+    scan = touch_scan(root, wt, base, head, git(wt, "merge-base", "HEAD", head)[1])
     code, out = git(wt, "rebase", head)
     if code:
         _, files = git(wt, "diff", "--name-only", "--diff-filter=U")
@@ -817,6 +820,9 @@ def cmd_merge_begin(db, root, a):
         sys.exit(2)
     if git(wt, "rev-list", "--count", f"{head}..HEAD")[1] != "1":
         die(f"{r['branch']} phải có đúng 1 commit trên branch phiên sau rebase")
+    reasons, review = touch_reasons(root, wt, base, head, scan, MODULE_TASK_RE.search(r["task_id"]))
+    if changes:
+        reasons.insert(0, "đổi / xoá bảng chung")
     code, out = git(root, "merge", "--ff-only", r["branch"])
     if code:
         die(f"merge --ff-only lỗi: {out[:300]}")
@@ -826,12 +832,18 @@ def cmd_merge_begin(db, root, a):
     if r["module"].startswith("M-SKEL"):
         cmd_merge_end(db, root, argparse.Namespace(label=a.label, result="pass", note=None))
         return
+    if not reasons and r["module"] != "M-E2E":
+        print(f"Đã rebase + merge {a.label} (1 commit{', ' + sq if sq else ''}). Không chạm code task khác vừa merge: bỏ integration test"
+              + (f" · file dùng chung vừa đổi, reviewer xem: {', '.join(review[:5])}" if review else ""))
+        cmd_merge_end(db, root, argparse.Namespace(label=a.label, result="pass", note=None))
+        return
     tag = "@" + r["module"].lower().replace("-", "")
     it = cfg(root, "INTEGRATION_CMD", "") or (
         "TEST_CMD + E2E toàn bộ (agent-db.sh e2e)" if r["module"] == "M-E2E"
         else "TEST_CMD (TEST_MODE=mvp: E2E để M-E2E)" if cfg(root, "TEST_MODE", "").lower() == "mvp"
         else f"TEST_CMD + E2E của module (agent-db.sh e2e <task> --grep {tag} + spec đã sửa); toàn bộ E2E chỉ ở M-E2E")
-    print(f"Đã rebase + merge {a.label} (1 commit{', ' + sq if sq else ''}). Chạy integration test: {it}\nRồi: pool.py merge-end {a.label} pass|fail")
+    print(f"Đã rebase + merge {a.label} (1 commit{', ' + sq if sq else ''}). Chạy integration test: {it}"
+          + (f" (vì {'; '.join(reasons[:5])})" if reasons else "") + f"\nRồi: pool.py merge-end {a.label} pass|fail")
 
 
 def maybe_module_done(db, root, mod):
@@ -983,6 +995,62 @@ def under(path, prefixes):
     return any(path == x or path.startswith(x.rstrip("/") + "/") for x in prefixes)
 
 
+def fork_point(root, branch, head):
+    """Commit của branch phiên lúc task tách nhánh (dòng đầu reflog của branch task); không có thì merge-base.
+    Task đã rebase trước đó (IT fail, sửa conflict) vẫn so với mọi thứ merge từ lúc nó bắt đầu."""
+    code, out = git(root, "log", "-g", "--format=%H", branch)
+    first = out.splitlines()[-1] if not code and out else ""
+    if first and not git(root, "merge-base", "--is-ancestor", first, head)[0]:
+        return first
+    return git(root, "merge-base", branch, head)[1]
+
+
+def touch_scan(root, repo, base, target, mine_base=""):
+    """Trước rebase: file task đổi (từ mine_base), file nhánh đích đổi (từ base), bảng DB cả hai cùng đụng."""
+    mine_base = mine_base or base
+    names = lambda x, y: [l for l in git(repo, "diff", "--name-only", x, y)[1].splitlines() if l]
+    mine, theirs = set(names(mine_base, "HEAD")), names(base, target)
+    mig = cfg(root, "MIGRATION_PATHS", "").split()
+    tables = lambda x, y, files: {t.lower() for f in files if under(f, mig) for l in git(repo, "diff", "-U0", x, y, "--", f)[1].splitlines()
+                                  if l.startswith(("+", "-")) for t in TABLE_RE.findall(l)}
+    return mine, theirs, sorted(tables(mine_base, "HEAD", mine) & tables(base, target, theirs))
+
+
+def touch_reasons(root, repo, base, target, scan, module, mine_module=""):
+    """Sau rebase: (lý do task chạm code nhánh đích vừa nhận → cần IT, file dùng chung đã đổi → reviewer xem)."""
+    mine, theirs, same_tables = scan
+    reasons, review_files = [f"cùng bảng DB: {t}" for t in same_tables], []
+    shared, mig = cfg(root, "SHARED_PATHS", "").split(), cfg(root, "MIGRATION_PATHS", "").split()
+    subjects = git(repo, "log", "--format=%s", f"{base}..{target}")[1]
+    if module:
+        reasons += sorted({f"cùng module: {m.group(0)}" for m in MODULE_TASK_RE.finditer(subjects)
+                           if m.group(1) == module.group(1) and m.group(0) != module.group(0)})
+    reasons += sorted({f"cùng module: {m.group(0)}" for m in MODULE_LABEL_RE.finditer(subjects) if mine_module and m.group(1) == mine_module})
+    code = lambda files: [f for f in files if not under(f, shared + mig)]
+    for f in code(theirs):
+        hit = f not in mine and imported(git(repo, "show", f"{target}:{f}")[1], stems(code(mine)))
+        if hit:
+            reasons.append(f"file gọi nhau: {f} dùng {hit}")
+    for f in code(mine):
+        hit = os.path.isfile(os.path.join(repo, f)) and imported(open(os.path.join(repo, f), encoding="utf-8", errors="ignore").read(), stems(set(code(theirs)) - mine))
+        if hit:
+            reasons.append(f"file gọi nhau: {f} dùng {hit}")
+    dirs = {os.path.dirname(f) for f in mine if not under(f, shared)}
+    added = {l for l in git(repo, "diff", "--name-only", "--diff-filter=A", base, target)[1].splitlines() if l}
+    for f in theirs:
+        if f in mine:
+            reasons.append(f"cùng file: {f}")
+        elif under(f, mig):
+            if DESTRUCTIVE_RE.search(git(repo, "diff", "-U0", base, target, "--", f)[1]):
+                reasons.append(f"migration sửa / xoá: {f}")
+        elif under(f, shared):
+            if f not in added and git(repo, "diff", "--numstat", base, target, "--", f)[1].split("\t")[1:2] != ["0"]:
+                review_files.append(f)
+        elif f not in added and os.path.dirname(f) in dirs:
+            reasons.append(f"cùng thư mục: {f}")
+    return reasons, review_files
+
+
 def cmd_merge_check(db, root, a):
     """Trước merge: nhánh đích có code mới → rebase, rồi kết luận MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT."""
     onto = a.onto or cfg(root, "BASE_BRANCH", "develop")
@@ -998,12 +1066,7 @@ def cmd_merge_check(db, root, a):
 
     if base == target:
         return done()
-    names = lambda x, y, *f: [l for l in git(root, "diff", "--name-only", *f, x, y)[1].splitlines() if l]
-    mine, theirs = set(names(base, "HEAD")), names(base, target)
-    mig = cfg(root, "MIGRATION_PATHS", "").split()
-    tables = lambda y, files: {t.lower() for f in files if under(f, mig) for l in git(root, "diff", "-U0", base, y, "--", f)[1].splitlines()
-                               if l.startswith(("+", "-")) for t in TABLE_RE.findall(l)}
-    same_tables = sorted(tables("HEAD", mine) & tables(target, theirs))
+    scan = touch_scan(root, root, base, target)
     module = MODULE_TASK_RE.search(git(root, "branch", "--show-current")[1])
     if git(root, "rebase", ref)[0]:
         out["result"], out["reasons"] = "CONFLICT", git(root, "diff", "--name-only", "--diff-filter=U")[1].splitlines() or ["rebase lỗi"]
@@ -1012,36 +1075,7 @@ def cmd_merge_check(db, root, a):
     if os.environ.get("FLEET_IT") == "0":
         out["note"] = "test tích hợp tắt cho task này: chỉ rebase"
         return done()
-    shared = cfg(root, "SHARED_PATHS", "").split()
-    out["reasons"] += [f"cùng bảng DB: {t}" for t in same_tables]
-    subjects = git(root, "log", "--format=%s", f"{base}..{target}")[1]
-    if module:
-        out["reasons"] += sorted({f"cùng module: {m.group(0)}" for m in MODULE_TASK_RE.finditer(subjects)
-                                  if m.group(1) == module.group(1) and m.group(0) != module.group(0)})
-    mine_module = os.environ.get("FLEET_MODULE", "")
-    out["reasons"] += sorted({f"cùng module: {m.group(0)}" for m in MODULE_LABEL_RE.finditer(subjects) if mine_module and m.group(1) == mine_module})
-    code = lambda files: [f for f in files if not under(f, shared + mig)]
-    for f in code(theirs):
-        hit = f not in mine and imported(git(root, "show", f"{target}:{f}")[1], stems(code(mine)))
-        if hit:
-            out["reasons"].append(f"file gọi nhau: {f} dùng {hit}")
-    for f in code(mine):
-        hit = os.path.isfile(os.path.join(root, f)) and imported(open(os.path.join(root, f), encoding="utf-8", errors="ignore").read(), stems(set(code(theirs)) - mine))
-        if hit:
-            out["reasons"].append(f"file gọi nhau: {f} dùng {hit}")
-    dirs = {os.path.dirname(f) for f in mine if not under(f, shared)}
-    added = set(names(base, target, "--diff-filter=A"))
-    for f in theirs:
-        if f in mine:
-            out["reasons"].append(f"cùng file: {f}")
-        elif under(f, mig):
-            if DESTRUCTIVE_RE.search(git(root, "diff", "-U0", base, target, "--", f)[1]):
-                out["reasons"].append(f"migration sửa / xoá: {f}")
-        elif under(f, shared):
-            if f not in added and git(root, "diff", "--numstat", base, target, "--", f)[1].split("\t")[1:2] != ["0"]:
-                out["review_files"].append(f)
-        elif f not in added and os.path.dirname(f) in dirs:
-            out["reasons"].append(f"cùng thư mục: {f}")
+    out["reasons"], out["review_files"] = touch_reasons(root, root, base, target, scan, module, os.environ.get("FLEET_MODULE", ""))
     out["result"] = "CAN_IT" if out["reasons"] else "CAN_REVIEWER" if out["review_files"] else "MERGE_NGAY"
     done()
 

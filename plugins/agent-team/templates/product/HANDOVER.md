@@ -2,7 +2,7 @@
 
 > Viết cho client / người dùng, không dùng mã nội bộ (R-n, M-n, task-id). Cập nhật mỗi lần DEMO và cuối app. Không ghi mật khẩu, key: chỉ ghi tên biến, giá trị gửi riêng.
 
-- Bản: <DEMO 2 / MVP / DEMO 3> · ngày: <DD/MM/YYYY>
+- Bản: <MVP / DEMO 3> · ngày: <DD/MM/YYYY>
 - Branch / tag: <branch phiên> · <tag>
 - Địa chỉ: <URL staging / http://localhost:8080 khi chạy máy dev>
 
