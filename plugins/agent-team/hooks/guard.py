@@ -41,6 +41,7 @@ KB_OWNERS = [
     ("docs/research/", {"researcher"}),
     # App Mode: tài liệu sản phẩm (APP, brief, intake, questions còn lại = chỉ Lead)
     ("docs/product/design/", {"ui-designer"}), ("docs/product/screens.md", {"ui-designer"}),
+    ("docs/product/screens/", _BA | {"ui-designer", "frontend-dev"}),
     ("docs/product/problem.md", _BA), ("docs/product/coverage.md", _BA), ("docs/product/defaults.md", _BA),
     ("docs/product/requirements.md", _BA), ("docs/product/flows.md", _BA), ("docs/product/data.md", _BA),
     ("docs/product/legacy-map.md", _BA),

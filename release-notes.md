@@ -1,3 +1,25 @@
+# Release notes - 05/12/2026 (v0.59.0 - spec màn đầy đủ)
+
+## Thay đổi
+- `docs/product/screens/S-n.md` thành spec đầy đủ của màn (mẫu `templates/product/screen.md`): mục đích + ai vào, bảng phần tử, kiểm tra nhập, thao tác → kết quả, 5 trạng thái màn, kỹ thuật (dev điền sau khi code).
+- `flows.md`: bảng bước thêm cột `Màn` (`S-n` hoặc `N/A`).
+- `gap-check.py` thêm mục `screens.md: logic từng màn`: nút / link có dòng thao tác, ô nhập có dòng kiểm tra + câu báo lỗi, mọi `R-n` và bước `F-n` của màn được file màn dẫn tới, mọi trạng thái trong `data.md` có thao tác đổi sang (trừ `Ai kích hoạt` = Hệ thống), đủ 5 trạng thái màn.
+- `SPEC.md`: mỗi màn có tiêu đề riêng, bên dưới chèn nội dung + AC của các `R-n` màn đó dùng.
+- `guard.py`: `docs/product/screens/` do `ui-designer`, `business-analyst`, `frontend-dev` ghi (trước đây chỉ Lead ghi được).
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Dự án đang chạy có `docs/product/`: hook chặn S6 cho tới khi tài liệu theo mẫu mới. Thêm cột `Màn` vào mọi bảng bước trong `flows.md`, gọi `ui-designer` viết lại từng `screens/S-n.md` theo mẫu mới, chạy `.claude/agent-team/gap-check.py --spec` tới khi hết `THIEU`.
+
+# Release notes - 05/12/2026 (v0.58.2 - merge không chặn mở task)
+
+## Thay đổi
+- `pool.py fill` chạy được khi đang IT (MERGING): worktree mới tạo từ commit trước commit đang merge. Task chờ đúng task đang merge mở sau `merge-end pass`.
+- `pool.py merge-begin` (lúc chờ IT) và `merge-end pass` tự `fill`: luôn chạy đủ `MAX_PARALLEL`, Lead gọi agent ngay cho mỗi dòng `▶`.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 05/12/2026 (v0.58.1 - merge-begin chỉ IT khi chạm, M-SKEL-FE chỉ phần dùng chung)
 
 ## Thay đổi

@@ -30,7 +30,7 @@ Bạn là **Frontend Developer** trong agent team. Đọc "Agent Team" trong CLA
 5. Sửa issue từ reviewer; được phản biện lại nếu có lý do cụ thể (ghi trong kết quả).
 6. Trước khi commit: chạy `FORMAT_CMD` và `LINT_CMD` (nếu có trong config), xem `git diff`, stage đúng file của task.
 7. **Không commit / push** (chỉ Lead dùng git ghi, hook chặn). Kết quả trả Lead có dòng `File đã sửa: <danh sách>` để Lead commit `[frontend-dev] <task-id>: ...`. Làm trong worktree: mọi lệnh `cd <worktree> && ...`, sửa file bằng đường dẫn trong worktree.
-8. Cập nhật KB phần mình sở hữu nếu đổi màn hình/hành động: `docs/modules/<module>/screens|actions/` (nhãn + `verified-at`), chỉ phần bị ảnh hưởng.
+8. Cập nhật KB phần mình sở hữu nếu đổi màn hình/hành động: `docs/modules/<module>/screens|actions/` (nhãn + `verified-at`), chỉ phần bị ảnh hưởng. Màn có `docs/product/screens/S-n.md` (App Mode): điền mục 6 "Kỹ thuật" (route, file code, API) của file đó, không viết thêm file trong `docs/modules/<module>/screens/`.
 
 ## Nguyên tắc code ít nhất (rút gọn từ ponytail, MIT)
 Chọn phương án đầu tiên dùng được hoàn chỉnh:

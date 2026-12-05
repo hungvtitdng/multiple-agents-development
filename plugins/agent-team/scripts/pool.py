@@ -9,6 +9,7 @@ Lead:
   module <M-n> [--kind NHẸ|VỪA|NẶNG] [--state DESIGN|SPLIT|DONE] [--title ..]
   add <M-n/T-k> --task-id <id> --title ".." [--deps "M-1/T-1,M-2/T-3"] [--clarity RÕ|VỪA|NHIỀU]   (chỉ khi module đã chia task)
   fill            mở worktree cho task READY tới đủ MAX_PARALLEL (in việc Lead làm tiếp); module theo cột Ưu tiên (Cao / Thường / Thấp) rồi thứ tự bảng Module
+                  chạy được cả khi đang IT (worktree tạo từ commit trước commit đang merge); merge-begin / merge-end tự gọi fill
   set <M-n/T-k> <RUNNING|GAP|FIX|BLOCKED|MERGE_WAIT> [--note ".."]
   commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   agent xong: add file vùng của role + commit `[role] task-id: mô tả`, 1 dòng kết quả
   merge-begin <M-n/T-k>    rebase branch task lên branch phiên, squash 1 commit, merge --ff-only; conflict → --abort, FIX
@@ -493,9 +494,7 @@ def copy_local_files(root, path):
 
 def cmd_fill(db, root, a):
     limit, wdir = max_parallel(root), cfg(root, "WORKTREE_DIR", ".worktrees")
-    if db.execute("SELECT 1 FROM pool WHERE state='MERGING'").fetchone():
-        print("Đang merge (MERGING): xong merge-end rồi fill (worktree mới phải tạo từ branch đã merge)")
-        return
+    merging = db.execute("SELECT label FROM pool WHERE state='MERGING'").fetchone()
     start_t, start_d, wait_d = plan_fill(db, root)
     miss = missing_tables(root)
     skel = app_rows(root)[0]
@@ -525,11 +524,14 @@ def cmd_fill(db, root, a):
     if code or branch in ("HEAD", "main", "master", "develop"):
         die(f"thư mục chính phải đứng ở branch của phiên (task/<task-id app>), đang là '{branch}'")
     exclude_worktrees(root, wdir)
+    base = "HEAD~1" if merging else "HEAD"
+    if merging:
+        print(f"{merging[0]} đang IT: worktree mới tạo từ commit trước nó (IT fail lùi commit cũng không ảnh hưởng)")
     for r in start_t:
         path = os.path.join(root, wdir, r["task_id"])
         br = f"task/{r['task_id']}"
         if not os.path.isdir(path):
-            code, out = git(root, "worktree", "add", path, "-b", br, "HEAD")
+            code, out = git(root, "worktree", "add", path, "-b", br, base)
             if code:
                 code, out = git(root, "worktree", "add", path, br)  # branch đã có (chạy lại sau lỗi)
                 if code:
@@ -844,6 +846,7 @@ def cmd_merge_begin(db, root, a):
         else f"TEST_CMD + E2E của module (agent-db.sh e2e <task> --grep {tag} + spec đã sửa); toàn bộ E2E chỉ ở M-E2E")
     print(f"Đã rebase + merge {a.label} (1 commit{', ' + sq if sq else ''}). Chạy integration test: {it}"
           + (f" (vì {'; '.join(reasons[:5])})" if reasons else "") + f"\nRồi: pool.py merge-end {a.label} pass|fail")
+    cmd_fill(db, root, None)
 
 
 def maybe_module_done(db, root, mod):
@@ -913,6 +916,7 @@ def cmd_merge_end(db, root, a):
     db.commit()
     print(f"✅ {a.label} merged" + (" (khung, không IT)" if r["module"].startswith("M-SKEL") else " + IT pass") + f" (branch {r['branch']} giữ lại)")
     maybe_module_done(db, root, r["module"])
+    cmd_fill(db, root, None)
 
 
 TASK_DONE_RE = re.compile(r"(?m)^\|\s*Trạng thái\s*\|\s*DONE\b")

@@ -87,6 +87,17 @@ cases = [
     ("phần tử không ghi ai thấy", {"screens/S-2.md": GOOD["screens/S-2.md"].replace("| Lịch | Chủ |", "| Lịch | |")}, "screens.md: phần tử"),
     ("phần tử không gắn yêu cầu", {"screens/S-2.md": GOOD["screens/S-2.md"].replace("| N/A |", "| |")}, "screens.md: phần tử"),
     ("phần tử trỏ yêu cầu không có", {"screens/S-1.md": GOOD["screens/S-1.md"].replace("chưa chọn giờ | R-1 |", "chưa chọn giờ | R-99 |")}, "screens.md: phần tử"),
+    ("màn thiếu mục đích", {"screens/S-1.md": GOOD["screens/S-1.md"].replace("- Mục đích: Khách chọn giờ và đặt lịch\n", "")}, "screens.md: logic"),
+    ("nút chưa có dòng thao tác", {"screens/S-1.md": GOOD["screens/S-1.md"].replace("| Huỷ lịch | lịch đang Đã đặt | Lịch sang Đã huỷ | Đã huỷ lịch | Ở lại | R-1 |\n", "")}, "screens.md: logic"),
+    ("ô nhập chưa có dòng kiểm tra", {"screens/S-1.md": GOOD["screens/S-1.md"].replace("| Giờ hẹn | bắt buộc, giờ chưa qua | Vui lòng chọn giờ còn trống |\n", "")}, "screens.md: logic"),
+    ("ô nhập thiếu câu báo lỗi", {"screens/S-1.md": GOOD["screens/S-1.md"].replace("Vui lòng chọn giờ còn trống", "")}, "screens.md: logic"),
+    ("thao tác không ghi báo gì", {"screens/S-2.md": GOOD["screens/S-2.md"].replace("| Đã cập nhật |", "| |")}, "screens.md: logic"),
+    ("màn thiếu trạng thái đang tải", {"screens/S-1.md": GOOD["screens/S-1.md"].replace("| Đang tải | Vòng xoay |\n", "")}, "screens.md: logic"),
+    ("yêu cầu của màn không được màn dẫn tới", {"requirements.md": GOOD["requirements.md"] + "| R-4 | Khách xem lại lịch | B-1 | Khách | S-1 | thấy lịch đã đặt |\n"}, "screens.md: logic"),
+    ("bước luồng không được màn dẫn tới", {"screens/S-2.md": GOOD["screens/S-2.md"].replace(" (F-2 bước 1)", "")}, "screens.md: logic"),
+    ("trạng thái không có thao tác đổi sang", {"screens/S-2.md": GOOD["screens/S-2.md"].replace("Lịch sang Hoàn thành", "cập nhật lịch")}, "screens.md: logic"),
+    ("bước luồng thiếu màn", {"flows.md": GOOD["flows.md"].replace("| Chủ | S-2 |", "| Chủ | |")}, "flows"),
+    ("bước luồng trỏ màn không có", {"flows.md": GOOD["flows.md"].replace("| Chủ | S-2 |", "| Chủ | S-9 |")}, "flows"),
     ("màn chưa có file mockup", {"screens.md": GOOD["screens.md"].replace("mockup-lich-ngay", "mockup-khong-co")}, "screens"),
     ("vai trò không có trên màn", {"requirements.md": GOOD["requirements.md"].replace("| Chủ | S-2 |", "| Chủ, Lễ tân | S-2 |")}, "vai trò"),
     ("CRUD còn ô trống", {"data.md": GOOD["data.md"].replace("| KHÔNG: chỉ huỷ |", "| |")}, "data"),
@@ -142,6 +153,8 @@ text = open(spec, encoding="utf-8").read()
 check("SPEC có tên app", text.startswith("# SPEC: Tiệm tóc"), True)
 check("SPEC có truy vết B-1 → R-1 → S-1", "| B-1: khách đặt lịch online | R-1 | S-1 |" in text, True)
 check("SPEC có link wireframe", "[mockup-dat-lich.html](design/mockup-dat-lich.html)" in text, True)
+check("SPEC có tiêu đề từng màn", "### S-1: Đặt lịch" in text, True)
+check("SPEC chèn nội dung R-n dưới màn", "- R-2: Chủ xem lịch ngày. AC: thấy mọi lịch trong ngày" in text, True)
 check("SPEC bỏ dòng hướng dẫn >", "\n>" not in text.split("\n", 3)[3], True)
 check("SPEC có bảng module", "| M-0 | Khung |" in text, True)
 write_product(root, {"requirements.md": GOOD["requirements.md"].replace("Khách đặt lịch", "Khách đặt lịch nhanh")})

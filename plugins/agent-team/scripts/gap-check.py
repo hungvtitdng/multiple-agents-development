@@ -21,6 +21,8 @@ EMPTY = {"", "-", "—", "..."}
 COVERAGE_OK = {"RÕ", "LOẠI", "CHƯA BIẾT"}
 CHOICES = {"GIỮ", "BỎ", "KHÁC"}
 Q_STATES = {"MỞ", "CHỜ OWNER", "CHỜ DEV", "ĐÃ TRẢ LỜI", "GIẢ ĐỊNH"}
+SCREEN_STATES = ("có dữ liệu", "rỗng", "đang tải", "lỗi", "không có quyền")
+STEP_RE = re.compile(r"(F-\d+)\s+bước\s+(\d+(?:\s*,\s*\d+)*)")
 
 
 def find_root(start):
@@ -201,7 +203,7 @@ def check(root, gate=False):
     # 7. flows
     t = read(root, "flows.md") or ""
     parts = re.split(r"(?m)^##\s+(F-\d+)\b.*$", t)
-    flows, why = {}, []
+    flows, why, step_s = {}, [], {}
     for i in range(1, len(parts) - 1, 2):
         f, body = parts[i], parts[i + 1]
         flows[f] = body
@@ -212,14 +214,23 @@ def check(root, gate=False):
         bad = [clean(r[fm["bước"]]) or "?" for r in frows if empty(r[fm["hành động"]]) or empty(r[fm["nếu lỗi"]])]
         if bad:
             why.append(f"{f} bước {', '.join(bad[:5])} thiếu hành động hoặc nhánh lỗi")
+        for r in frows:
+            step, man = clean(r[fm["bước"]]), clean(col(r, "màn"))
+            ss = ids(man, "S")
+            if not ss and man.upper() != "N/A":
+                why.append(f"{f} bước {step or '?'} thiếu màn (S-n hoặc N/A)")
+            for s in sorted(ss - set(screens)):
+                why.append(f"{f} bước {step} trỏ tới màn {s} chưa có trong screens.md")
+            for s in ss:
+                step_s.setdefault(s, []).append((f, step))
     if not flows:
         why.append("chưa có luồng ## F-n")
-    add("flows.md: luồng + nhánh lỗi", why)
+    add("flows.md: luồng + nhánh lỗi + màn", why)
 
     # 8. requirements + truy vết
     t = read(root, "requirements.md") or ""
     m, rrows = table(t, "r", "yêu cầu", "nguồn", "vai trò", "màn", "ac")
-    reqs, why, used_src, used_s = {}, [], set(), set()
+    reqs, why, used_src, used_s, req_s = {}, [], set(), set(), {}
     t_def = read(root, "defaults.md") or ""
     dm, drows = table(t_def, "d", "mục", "owner chọn")
     dids = {clean(r[dm["d"]]) for r in drows if clean(r[dm["d"]])} if dm else set()
@@ -249,6 +260,8 @@ def check(root, gate=False):
             for s in ss - set(screens):
                 why.append(f"{rid} trỏ tới màn {s} chưa có trong screens.md")
             used_s |= ss
+            for s in ss:
+                req_s.setdefault(s, set()).add(rid)
     if m and not reqs:
         why.append("chưa có yêu cầu nào")
     add("requirements.md: yêu cầu R-n", why if m else ["thiếu bảng R | Yêu cầu | Nguồn | Vai trò | Màn | AC"])
@@ -389,6 +402,51 @@ def check(root, gate=False):
                 why.append(f"{ent}/{st}: '{key}' = '{v}' không phải trạng thái có thật")
     add("data.md: CRUD + trạng thái", why[:8])
 
+    why, changes = [], ""
+    for s in screens:
+        t = read(root, f"screens/{s}.md")
+        if t is None:
+            continue
+        info = fields(t)
+        why += [f"{s}: trống '{k}'" for k in ("Mục đích", "Ai vào") if empty(info.get(k, ""))]
+        em, erows = table(t, "phần tử", "loại", "r")
+        im, irows = table(t, "ô nhập", "luật", "câu báo lỗi")
+        am, arows = table(t, "thao tác", "bấm được khi", "lưu", "báo gì", "sang màn", "r")
+        tm, trows = table(t, "trạng thái", "hiện")
+        inputs = [clean(r[im["ô nhập"]]).lower() for r in irows]
+        acts = [clean(r[am["thao tác"]]).lower() for r in arows]
+        changes += " ".join(clean(r[am["lưu"]]).lower() for r in arows) + " "
+        for r in erows:
+            name, kind = clean(r[em["phần tử"]]), clean(r[em["loại"]]).lower()
+            if not name or clean(r[em["r"]]).upper() == "N/A":
+                continue
+            if kind.startswith("ô nhập") and not any(name.lower() in x for x in inputs):
+                why.append(f"{s} · {name}: ô nhập chưa có dòng ở bảng Ô nhập | Luật | Câu báo lỗi")
+            if kind.startswith(("nút", "link")) and not any(name.lower() in x for x in acts):
+                why.append(f"{s} · {name}: chưa có dòng ở bảng Thao tác | Bấm được khi | Lưu / đổi gì | Báo gì | Sang màn | R / F")
+        for r in irows:
+            if empty(r[im["luật"]]) or empty(r[im["câu báo lỗi"]]):
+                why.append(f"{s} · {clean(r[im['ô nhập']])}: trống luật hoặc câu báo lỗi")
+        for r in arows:
+            lost = [c for c in ("bấm được khi", "lưu", "báo gì", "sang màn") if empty(r[am[c]])]
+            if lost or not ids(r[am["r"]], "RF"):
+                why.append(f"{s} · {clean(r[am['thao tác']])}: trống {', '.join(lost) or 'R-n / F-n'}")
+        shown = [clean(r[tm["trạng thái"]]).lower() for r in trows if not empty(r[tm["hiện"]])]
+        lost = [x for x in SCREEN_STATES if not any(v.startswith(x) for v in shown)]
+        if lost:
+            why.append(f"{s} thiếu trạng thái màn: {', '.join(lost)}")
+        for rid in sorted(req_s.get(s, set()) - ids(t, "R")):
+            why.append(f"{rid} ghi màn {s} nhưng {s}.md không dẫn tới {rid}")
+        cited = {(f, k.strip()) for f, ks in STEP_RE.findall(t) for k in ks.split(",")}
+        for f, step in step_s.get(s, []):
+            if (f, step) not in cited:
+                why.append(f"{f} bước {step} ở màn {s} nhưng {s}.md không dẫn '{f} bước {step}'")
+    for r in (strows if sm and changes.strip() else []):
+        st = clean(r[sm["trạng thái"]])
+        if st.lower() not in changes and not clean(col(r, "ai kích hoạt")).lower().startswith("hệ thống"):
+            why.append(f"{clean(r[sm['dữ liệu']])}/{st}: chưa có thao tác ở màn nào đổi sang trạng thái này")
+    add("screens.md: logic từng màn", why)
+
     # cổng owner
     if gate:
         f = fields(read(root, status_name(root)) or "")
@@ -439,8 +497,12 @@ def build_spec(root):
         text = body(read_raw(os.path.join(pdir, rel)))
         if rel == "screens.md":  # wireframe bấm được từ SPEC
             text = re.sub(r"(?<![\[/])\b(mockup-[\w.-]+\.html)", r"[\1](design/\1)", text)
+            rm, rrows = table(read(root, "requirements.md") or "", "r", "yêu cầu", "ac")
             for f in sorted(glob.glob(os.path.join(pdir, "screens", "S-*.md")), key=lambda x: int(re.sub(r"\D", "", os.path.basename(x)) or 0)):
-                text += "\n\n" + body(read_raw(f))
+                raw = read_raw(f)
+                used = ids(raw, "R")
+                text += "\n\n### " + raw.splitlines()[0].lstrip("# ") + "\n\n" + re.sub(r"(?m)^###", "####", body(raw))
+                text += "\n\n**Yêu cầu của màn:**\n" + "".join(f"\n- {clean(r[rm['r']])}: {clean(r[rm['yêu cầu']])}. AC: {clean(r[rm['ac']])}" for r in rrows if clean(r[rm["r"]]) in used)
         out += [f"## {i}. {title}", f"_Nguồn: `{rel}`_", "", text, ""]
     n = len(parts)
 
