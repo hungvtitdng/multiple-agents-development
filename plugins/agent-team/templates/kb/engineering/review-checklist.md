@@ -11,6 +11,7 @@
 7. Test đi kèm, dễ test.
 8. Comment ngắn, chỉ khi thật cần.
 9. Không secret, `.env`, dữ liệu thật trong code.
+10. Phạm vi dữ liệu (`C-`): lọc ở query theo mọi ranh giới, không tin ID phạm vi từ client, id liên kết cùng phạm vi, đủ mọi đường (id / list / export / bulk).
 
 ## Mẫu tìm lỗi theo stack
 > Skill `agent-team:code-review` nêu nhóm lỗi chung; bảng này ghi **cách tìm trong dự án** (mẫu grep, hàm, cách sửa đúng).
@@ -22,3 +23,4 @@
 | Nuốt lỗi | | | | |
 | Debug sót | | | | |
 | State giao diện thiếu | | | | |
+| Thiếu lọc phạm vi | | | | |

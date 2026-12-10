@@ -1,3 +1,78 @@
+# Release notes - 10/12/2026 (v0.63.0 - chứng minh phạm vi dữ liệu bằng máy)
+
+## Thay đổi
+- `proof.py scope <task>`: mỗi dòng `- Scope C-<tên>: routes=<regex> deny=<test,..> allow=<test,..>` trong TASK.md. Test XANH trên code thật; áp `docs/security/mutants/<task>-C-<tên>.patch` thì deny ĐỎ, allow XANH; mọi route khớp `routes` phải có trong test deny. Test E2E không tính.
+- Sang S6: mỗi mã `C-` trong TASK.md phải có dòng `Scope` và bằng chứng `scope` còn khớp code.
+- Sang S4 / S5 (`trace-check`): mỗi mã `C-` trong TASK.md cần test case `request` ghi `trong phạm vi` và `hàng xóm`.
+- `roles-and-permissions.md`: bảng Điều kiện thêm cột `Ranh giới`, `Hàng xóm gần nhất`; `kb-check` báo thiếu khi trống.
+- Luật phạm vi dữ liệu cho backend-dev, frontend-dev, code-review; mẫu `BE-3`, `FE-3`, mục 10 trong `review-checklist.md`.
+- `test-executor` thêm `Chế độ phá` (S5, VỪA / LỚN): viết test tấn công, `proof.py attack <task> <file...>`. Sang S6 cả bộ phải XANH, không bị sửa / xoá.
+- `proof.py run <task> mutation` + `agent-db.sh mutation`: khi có `MUTATION_CMD` thì cần đo trước S5.
+- Issue Critical/High của security, code-reviewer: kèm kịch bản tấn công, chưa có test ĐỎ thì ghi `chưa chứng minh`.
+- `claude-md-section.md` mục "Trả lời ngắn": thêm 4 luật nói để hiểu (nhắc mục cũ kèm tên, giải thích mã nội bộ, câu hỏi tự đứng được, không đánh số lại lựa chọn).
+- Sang S3 (VỪA / LỚN): `docs/testing/cases/<task>.md` phải có case P1 và mọi mã TC P1 có trong mục "Case sẽ bị kiểm" của CONTEXT.md (dev đọc trước khi code, không có code test).
+
+## Config mới
+- `ROUTES_CMD`: lệnh in danh sách route, 1 dòng 1 route.
+- `MUTATION_CMD` (tuỳ chọn): lệnh mutation testing, `{files}` = file code task đổi.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Điền `ROUTES_CMD` vào `.claude/agent-team.config`. Trống thì task có `C-` bị chặn ở S6.
+- Task VỪA / LỚN đang dở ở S5: gọi test-executor `Chế độ phá`, chạy `proof.py attack` trước khi sang S6.
+- Dự án đã cài agent-team: chép 4 dòng mới của mục "Trả lời ngắn" từ `templates/claude-md-section.md` vào CLAUDE.md của dự án (`init` không ghi đè mục đã có).
+- Task VỪA / LỚN đang dở trước S3: test-designer viết case P1, Lead chép vào CONTEXT.md mục "Case sẽ bị kiểm" (mẫu ở `templates/CONTEXT.md`).
+- Dự án có KB: thêm 2 cột `Ranh giới`, `Hàng xóm gần nhất` vào bảng Điều kiện trong `docs/roles-and-permissions.md` rồi chạy `kb-check`.
+
+# Release notes - 09/12/2026 (v0.62.0 - học từ brainstorming: đọc lại yêu cầu, builder check)
+
+## Thay đổi
+- S1 (VỪA / LỚN): Lead điền TASK.md mục 0b (`Vì sao`, `Không làm`, `Thất bại khi`, ý user / team tự thêm), in cho user rồi dừng chờ 1 lần. Dòng yêu cầu không nói thì hỏi câu mở, không kèm đề xuất. Fleet: ghi `Đọc lại yêu cầu: FLEET`, không dừng.
+- S2 (VỪA / LỚN): sau khi chốt, `challenger` đọc phương án (chưa có code), liệt kê chỗ người code phải đoán; nhóm `user` gộp thành 1 lượt hỏi. Challenger tự ghi `proof.py plan-check <task> <đã có> <nhỏ> <user>`.
+- Sang S3 (VỪA / LỚN): hook chặn khi mục 0b còn TODO, `Đọc lại yêu cầu` không phải `OK` / `FLEET`, hoặc chưa có `plan-check`. Chỉ challenger được chạy `plan-check`.
+- `$B ask`: đề xuất ghi kèm "Trả lời khác thì: <đổi gì>"; câu không làm đổi phương án thì không hỏi.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Task VỪA / LỚN đang dở trước S3: thêm mục 0b vào TASK.md (chép từ `templates/TASK.md`), gọi challenger builder check.
+
+# Release notes - 09/12/2026 (v0.61.0 - đo bằng máy: hook chỉ tin bằng chứng)
+
+## Thay đổi
+- Script mới `proof.py` (`.claude/agent-team/proof.py`, hook `SessionStart` tự chép): `run <task> test|lint|e2e`, `base <task>` (test mới phải đỏ trên nhánh gốc), `verdict <task> <role> APPROVED|BLOCK`, `show`, `files`. Bằng chứng ở `.agent-team/proof/<task>.json`, gắn vân tay code; code đổi sau khi đo thì hết hạn.
+- Sang S5: cần bằng chứng test + lint (+ E2E khi `E2E: PASS`), VỪA / LỚN / ĐÃ CHIA thêm `base`. Sang S6: test + lint còn khớp code, kết luận `APPROVED` do chính `code-reviewer`, `security` (+ `challenger` khi `Converge: CONVERGED`) ghi. VỪA / LỚN: file code ngoài `File sẽ đổi` bị chặn.
+- Sang S3 (VỪA / LỚN): cần `File sẽ đổi`, phương án chốt có `Đáp ứng AC` và `Bảo mật` ≥ `SCORE_MIN` ở bảng điểm mục 5; `PLAN_APPROVAL=owner` thì chờ user ghi `Owner duyệt phương án: APPROVED`.
+- Guard chặn: ghi kết luận thay role khác, sửa tay `.agent-team/proof/`, Claude ghi `PROOF_GATE` = 0 hoặc dòng `Owner duyệt phương án` APPROVED, Claude đổi `PLAN_APPROVAL` khi đang là `owner`.
+
+## Config mới
+- `SCORE_MIN` (mặc định 3), `PLAN_APPROVAL` (trống / `owner`), `PROOF_GATE` (mặc định bật; chỉ user đặt 0 để tắt).
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Dự án chưa có `TEST_CMD`: mọi task bị chặn ở S5. Điền `TEST_CMD`, hoặc user tự thêm dòng tắt cổng (`PROOF_GATE` = 0) vào `.claude/agent-team.config`.
+- Task đang dở: TASK.md VỪA / LỚN thêm dòng `- File sẽ đổi:`; trước khi sang S5 / S6 chạy các lệnh `proof.py` ở trên.
+
+# Release notes - 09/12/2026 (v0.60.0 - DOCS_ROOT: đổi thư mục tài liệu)
+
+## Thay đổi
+- Config mới `DOCS_ROOT` (mặc định `docs`): thư mục tài liệu của agent-team. Dự án đang chạy không đổi gì.
+- `guard.py`, `board.py`, `pool.py`, `progress.py`, `kb-check.py`, `gap-check.py`, `owner-form.py`, `trace-check.py`, `logic.py`, `agent-db.sh` đọc / ghi trong `<DOCS_ROOT>/`. Prompt vẫn ghi `docs/...`, nghĩa là `<DOCS_ROOT>/...` (luật trong mục Agent Team của CLAUDE.md).
+- `DOCS_ROOT` khác `docs`: `docs/` có sẵn của dự án không bị coi là KB, guard không áp luật chủ sở hữu KB lên đó.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Muốn tách thư mục: thêm `DOCS_ROOT=kevin-docs` vào `.claude/agent-team.config`, chuyển tài liệu agent-team cũ (nếu có) từ `docs/` sang `kevin-docs/`, thêm dòng `DOCS_ROOT` (xem `templates/claude-md-section.md`) vào mục `## Agent Team` của `CLAUDE.md`.
+
+# Release notes - 05/12/2026 (v0.59.1 - khai bước task trong pool, dọn shell nền treo)
+
+## Thay đổi
+- `commands/task.md`: lệnh `board.py plan <task-id> --set ...` thành bước 1b riêng của vòng lặp pool, ghi đủ lệnh; task sửa lỗi / chạy lại và task ở thư mục chính (M-E2E) cũng phải khai bước trước khi gọi agent.
+- `agents/test-executor.md`: lệnh chạy lâu phải có hạn giờ; cấm `run_in_background`, vòng chờ `until … sleep` không có hạn, dò tiến trình bằng `pgrep -f`.
+- `board.py reap <task-id>`: tắt shell nền còn sót của mọi agent trong task. `pool.py` tự gọi khi task merge xong / dọn worktree (trước đây chỉ dọn khi agent báo `done`).
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 05/12/2026 (v0.59.0 - spec màn đầy đủ)
 
 ## Thay đổi

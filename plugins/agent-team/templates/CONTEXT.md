@@ -25,6 +25,10 @@
 | Hàm | Ý nghĩa | file:dòng |
 |---|---|---|
 
+## Case sẽ bị kiểm (P1, Lead chép nguyên văn từ docs/testing/cases/<task-id>.md: mã TC, tiền điều kiện, bước, kết quả mong đợi; không chép code test)
+| TC | Tiền điều kiện + dữ liệu | Bước | Kết quả mong đợi |
+|---|---|---|---|
+
 ## Bài học liên quan (từ LESSONS_PATH, ≤ 5 bài Active: Sai gì → Cách tránh, task nguồn)
 -
 

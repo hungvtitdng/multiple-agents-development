@@ -204,5 +204,15 @@ code, rows = run(fresh({"design/mockup-dat-lich.html": '<link rel="stylesheet" h
                         "design/_wf.css": "body{}", "design/_wf.js": "1"}))
 check("có _wf.css / _wf.js -> đạt", bad(rows, "prototype"), False)
 
+base = run(fresh(), "--gate")
+kd = fresh()
+shutil.move(os.path.join(kd, "docs"), os.path.join(kd, "kevin-docs"))
+open(os.path.join(kd, ".claude", "agent-team.config"), "a").write("DOCS_ROOT=kevin-docs\n")
+got = run(kd, "--gate")
+check("DOCS_ROOT=kevin-docs: cùng kết quả như docs/", (got[0], {k: r["ok"] for k, r in got[1].items()}), (base[0], {k: r["ok"] for k, r in base[1].items()}))
+only_docs = fresh()
+open(os.path.join(only_docs, ".claude", "agent-team.config"), "a").write("DOCS_ROOT=kevin-docs\n")
+check("DOCS_ROOT=kevin-docs: product chỉ nằm ở docs/ -> exit 2", run(only_docs)[0], 2)
+
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

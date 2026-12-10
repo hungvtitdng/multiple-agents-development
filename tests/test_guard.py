@@ -485,7 +485,7 @@ total += len(commits)
 gp = tempfile.mkdtemp()
 os.makedirs(os.path.join(gp, ".claude"))
 os.makedirs(os.path.join(gp, "docs/agent-tasks/T1"))
-open(os.path.join(gp, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n')
+open(os.path.join(gp, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\n')
 
 
 def gate(desc, text, tool, ti, role, exp):
@@ -663,7 +663,7 @@ total += len(bd)
 mp = tempfile.mkdtemp()
 os.makedirs(os.path.join(mp, ".claude"))
 os.makedirs(os.path.join(mp, "db/migrate"))
-open(os.path.join(mp, ".claude/agent-team.config"), "w").write('BE_PATHS="app db"\nMIGRATION_PATHS="db/migrate"\n')
+open(os.path.join(mp, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app db"\nMIGRATION_PATHS="db/migrate"\n')
 open(os.path.join(mp, "db/migrate/20261119000001_add_x.rb"), "w").write("x")
 mg = [
     ("dev tự tạo file migration bị chặn", "Write", {"file_path": "db/migrate/20261119000002_add_y.rb"}, "backend-dev", mp, B),
@@ -712,7 +712,7 @@ from product_fixture import GOOD, write_product  # noqa: E402
 ap = tempfile.mkdtemp()
 os.makedirs(os.path.join(ap, ".claude"))
 os.makedirs(os.path.join(ap, "docs/agent-tasks/A1"))
-open(os.path.join(ap, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\nFE_PATHS="web"\n')
+open(os.path.join(ap, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\nFE_PATHS="web"\n')
 pz = "docs/product/"
 pr = [
     ("BA ghi requirements", "Write", {"file_path": pz + "requirements.md"}, "business-analyst", ap, OK),
@@ -786,7 +786,7 @@ def kb_gate(desc, files, exp, task=DONE, base="develop", commit=False):
     sh(d, "git", "init", "-q", "-b", "develop")
     sh(d, "git", "config", "user.email", "t@t")
     sh(d, "git", "config", "user.name", "t")
-    for rel, text in {".claude/agent-team.config": f'BASE_BRANCH={base}\nBE_PATHS="app"\n',
+    for rel, text in {".claude/agent-team.config": f'PROOF_GATE=0\nBASE_BRANCH={base}\nBE_PATHS="app"\n',
                       "docs/business-rules.md": "# BR\n", "docs/LESSONS.md": "# L\n", "app/a.rb": "x\n"}.items():
         os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
         open(os.path.join(d, rel), "w").write(text)
@@ -834,7 +834,7 @@ import shutil as _sh
 mq = tempfile.mkdtemp()
 os.makedirs(os.path.join(mq, ".claude"))
 os.makedirs(os.path.join(mq, "docs/agent-tasks/M1"))
-open(os.path.join(mq, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n')
+open(os.path.join(mq, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\n')
 mz = "docs/product/modules/thanh-toan/"
 mo = [
     ("BA ghi requirements của module", "Write", {"file_path": mz + "requirements.md"}, "business-analyst", mq, OK),
@@ -890,7 +890,7 @@ GOOD = GOOD_BASE
 sr = make_repo()
 os.makedirs(os.path.join(sr, ".claude"), exist_ok=True)
 os.makedirs(os.path.join(sr, "app", "services"), exist_ok=True)
-open(os.path.join(sr, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n')
+open(os.path.join(sr, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\n')
 sc = [
     ("dev Grep không có path (cả repo) bị chặn", "Grep", {"pattern": "cancel"}, "backend-dev", sr, B),
     ("dev Grep trong app/services", "Grep", {"pattern": "cancel", "path": "app/services"}, "backend-dev", sr, OK),
@@ -923,7 +923,7 @@ ss = tempfile.mkdtemp()
 os.makedirs(os.path.join(ss, ".claude"))
 os.makedirs(os.path.join(ss, ".agent-team"))
 os.makedirs(os.path.join(ss, "docs/agent-tasks/T9/board"))
-open(os.path.join(ss, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n')
+open(os.path.join(ss, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\n')
 open(os.path.join(ss, "docs/agent-tasks/T9/TASK.md"), "w").write(
     "- Loại: VỪA\n- Phương án chốt: A\n- Security duyệt solution: APPROVED\n- Workflow: N/A\n- UI mockup: N/A\n")
 open(os.path.join(ss, ".agent-team/stage"), "w").write("S2\n")
@@ -968,7 +968,7 @@ import sqlite3 as _sq
 pp = tempfile.mkdtemp()
 os.makedirs(os.path.join(pp, ".claude")); os.makedirs(os.path.join(pp, ".agent-team"))
 os.makedirs(os.path.join(pp, "docs/agent-tasks/T-9"))
-open(os.path.join(pp, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n')
+open(os.path.join(pp, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\n')
 open(os.path.join(pp, "docs/agent-tasks/T-9/TASK.md"), "w").write("# T-9\n")
 def _stage(v):
     with open(os.path.join(pp, ".agent-team/stage"), "w") as f:
@@ -996,7 +996,7 @@ BOARD_PY = os.path.join(os.path.dirname(GUARD), "..", "scripts", "board.py")
 pf = tempfile.mkdtemp()
 os.makedirs(os.path.join(pf, ".claude")); os.makedirs(os.path.join(pf, ".agent-team"))
 os.makedirs(os.path.join(pf, "docs/agent-tasks/T-5"))
-open(os.path.join(pf, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\nFE_PATHS="resources/js"\n')
+open(os.path.join(pf, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\nFE_PATHS="resources/js"\n')
 with open(os.path.join(pf, ".agent-team/stage"), "w") as f:
     f.write("S3\n")
 TM = os.path.join(pf, "docs/agent-tasks/T-5/TASK.md")
@@ -1084,7 +1084,7 @@ total += len(wc)
 
 gd = tempfile.mkdtemp()
 os.makedirs(os.path.join(gd, ".claude")); os.makedirs(os.path.join(gd, ".agent-team")); os.makedirs(os.path.join(gd, "docs/agent-tasks/T-8"))
-open(os.path.join(gd, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n')
+open(os.path.join(gd, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\n')
 TD = os.path.join(gd, "docs/agent-tasks/T-8/TASK.md")
 S3 = {"command": "echo S3 > .agent-team/stage"}
 open(TD, "w").write("- Loại: ĐÃ CHIA (M-1/T-2)\n- Tiêu chí nghiệm thu: AC-1..3\n")
@@ -1106,7 +1106,7 @@ total += 2
 cx = make_repo()
 os.makedirs(os.path.join(cx, ".claude")); os.makedirs(os.path.join(cx, "app")); os.makedirs(os.path.join(cx, "frontend"))
 os.makedirs(os.path.join(cx, "docs/domain")); os.makedirs(os.path.join(cx, "docs/agent-tasks/T-1"))
-open(os.path.join(cx, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\nFE_PATHS="frontend"\n')
+open(os.path.join(cx, ".claude/agent-team.config"), "w").write('PROOF_GATE=0\nBE_PATHS="app"\nFE_PATHS="frontend"\n')
 open(os.path.join(cx, "frontend/a.ts"), "w").write("x\n")
 sh(cx, "git", "add", "."), sh(cx, "git", "commit", "-qm", "base")
 BR = {"command": "bundle exec rspec"}
@@ -1325,6 +1325,21 @@ for desc, ti, exp in fl:
 sh(fr, "git", "switch", "-q", "task/b")
 check("force-with-lease branch đã merge vào develop: chặn", "Bash", {"command": "git push --force-with-lease origin task/b"}, None, fr, B)
 total += len(fl) + 1
+
+kd = tempfile.mkdtemp()
+os.makedirs(os.path.join(kd, ".claude"))
+open(os.path.join(kd, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\nTEST_PATHS="spec"\nDOCS_ROOT=kevin-docs\n')
+kdc = [
+    ("DOCS_ROOT: BA ghi kevin-docs/business-rules", "Write", {"file_path": "kevin-docs/business-rules.md"}, "business-analyst", OK),
+    ("DOCS_ROOT: BE dev ghi kevin-docs/permission-matrix bị chặn", "Write", {"file_path": "kevin-docs/permission-matrix.md"}, "backend-dev", B),
+    ("DOCS_ROOT: dev ghi kevin-docs/agent-tasks bị chặn", "Write", {"file_path": "kevin-docs/agent-tasks/T1/TASK.md"}, "backend-dev", B),
+    ("DOCS_ROOT: challenger đọc kevin-docs bị chặn", "Read", {"file_path": "kevin-docs/business-rules.md"}, "challenger", B),
+    ("DOCS_ROOT: challenger đọc docs/ khác thì được", "Read", {"file_path": "docs/business-rules.md"}, "challenger", OK),
+    ("DOCS_ROOT: code-reviewer (chỉ đọc) ghi docs/ khác bị chặn", "Write", {"file_path": "docs/notes.md"}, "code-reviewer", B),
+]
+for desc, tool, ti, role, exp in kdc:
+    check(desc, tool, ti, role, kd, exp)
+total += len(kdc)
 
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

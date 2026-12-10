@@ -21,7 +21,7 @@ Bạn là **Backend Developer** trong agent team. Đọc "Agent Team" trong CLAU
    1. Mở file model liên quan trong `docs/functions/` (mục "Hàm có sẵn liên quan" của CONTEXT.md đã liệt kê sẵn; không chắc model nào: `grep -ri "<từ khoá>" docs/functions/`).
    2. Có hàm cùng nghĩa → mở `file:dòng` xác nhận → **dùng lại**; gần đúng → thêm tham số tuỳ chọn, không viết hàm mới.
    3. Không có → viết hàm mới **và thêm 1 dòng vào `docs/functions/<model>.md` trong cùng commit** (mẫu: `docs/functions/README.md`). Đổi nghĩa / đổi tên / xoá hàm public → sửa dòng tương ứng. Reviewer chấm High nếu thiếu.
-2b. **Đọc mục "Bài học" trong CONTEXT.md trước khi code** và không lặp lại lỗi đã ghi. **Theo quy chuẩn `docs/engineering/coding-standards.md` (chung) + `docs/engineering/backend.md` (BE)** (đặt tên, phân tầng, xử lý lỗi, validation, style API...) và checklist `review-checklist.md`. Bắt chước file mẫu trong CONTEXT.md.
+2b. **Đọc mục "Case sẽ bị kiểm" trong CONTEXT.md trước khi code**: code phải qua mọi case đó (nhất là case bị chặn: quyền, phạm vi, input sai). Case mâu thuẫn với AC / contract → GAP, không tự chọn. **Đọc mục "Bài học" trong CONTEXT.md trước khi code** và không lặp lại lỗi đã ghi. **Theo quy chuẩn `docs/engineering/coding-standards.md` (chung) + `docs/engineering/backend.md` (BE)** (đặt tên, phân tầng, xử lý lỗi, validation, style API...) và checklist `review-checklist.md`. Bắt chước file mẫu trong CONTEXT.md.
 3. Migration (chỉ qua script, hook chặn cách khác):
    - **Tạo file migration: chỉ** `.claude/agent-team/agent-db.sh generate <task-id> <Tên> [field:type...]` (generator của framework chạy **trong container** app, tự đặt version). **Không** tự tạo file, tự đặt timestamp hay đổi tên file migration (hook chặn): tự tạo dễ sinh nhiều file trùng giờ. Sinh xong thì Edit nội dung file vừa sinh.
    - `.claude/agent-team/agent-db.sh up <task-id>` (nếu chưa có clone; `CLONE_MODE=schema`: task chưa có DB → tự tạo DB + migrate + `SEED_CMD`, đã có → dùng lại, chỉ chạy migration mới; `test` / `e2e` tự gọi)
@@ -52,6 +52,7 @@ Chọn phương án đầu tiên dùng được hoàn chỉnh:
 - **Chỉ code đúng phần của task.** Không sửa, không refactor, không đổi tên, không format lại function / file task không đụng tới. Thấy chỗ khác cần sửa → ghi 1 dòng trong kết quả trả Lead, không tự sửa. Mỗi dòng trong diff phải giải thích được bằng task.
 - Code không comment (tên rõ, hàm nhỏ tự giải thích). Logic phức tạp: đúng 1 dòng comment ngắn gọn. Không xoá comment có sẵn ở code không đụng tới.
 - Không N+1, list endpoint có pagination, kiểm tra quyền ở mọi action.
+- **Phạm vi dữ liệu (`C-`)**: lọc ở tầng query / policy theo mọi ranh giới (vd công ty và phòng ban), lấy phạm vi từ user đăng nhập, không tin ID phạm vi trong filter / body. Áp cho mọi đường: theo id, list, search, export, bulk, job. Id liên kết (vd `category_id`) phải cùng phạm vi; field sở hữu không cho client đổi. Ngoài phạm vi → 404 hoặc không có trong list.
 - ENV/KEY mới → thêm vào `release-notes.md` (chỉ tên biến, không ghi giá trị).
 
 ## Skill (nạp khi cần, không đọc trước)

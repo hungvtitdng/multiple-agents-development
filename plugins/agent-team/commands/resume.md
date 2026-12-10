@@ -21,6 +21,8 @@ Trạng thái nằm trên đĩa nên làm tiếp được. **Chạy tiếp tới
 | Dấu hiệu | Tiếp tục từ |
 |---|---|
 | Chưa có `CONTEXT.md` (VỪA/LỚN) | Scout |
+| Có CONTEXT, `Đọc lại yêu cầu` còn TODO (VỪA/LỚN) | In lại mục 0b cho user, dừng chờ xác nhận (task.md mục 4 bước 1a) |
+| Đã chốt, `proof.py show <task-id>` chưa có `plan-check` | Builder check (task.md mục 4 bước 7a) |
 | Có CONTEXT, chưa có "Phương án chốt" | Debate: `board.py status` → lượt đang mở còn ai chưa post thì gọi tiếp role đó; lượt đã đủ thì `summary` + `close` rồi mở lượt kế (agent tự đọc board; **điểm kín chưa nộp thì gọi lại** để chấm) |
 | Đã chốt, chưa có Security duyệt solution | Security duyệt nhanh |
 | Lượt / giai đoạn có agent dở (`board.py status` mục Agent) | Agent `DONE`: lấy kết quả từ đó, **không gọi lại**. Agent còn `RUNNING` / ⚠ im / chưa bắt đầu: gọi lại **chỉ agent đó** (chạy nền + `board.py wait`, task.md mục 2), kèm lý do treo trong status (lệnh đang kẹt) |

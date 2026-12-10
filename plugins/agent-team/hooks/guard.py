@@ -518,6 +518,8 @@ def readonly_segment_ok(tk):
         return len(tk) > 1 and tk[1] in GRAPHIFY_READ
     if cmd == "kb-check.py":
         return True  # chỉ đọc: báo file KB nào còn khung
+    if cmd == "proof.py":
+        return len(tk) > 1 and tk[1] in ("verdict", "plan-check", "show", "files")
     if cmd == "git":
         return git_target(tk, "")[1] in GIT_READ
     if cmd == "find":
@@ -548,13 +550,27 @@ def full_path(path, cwd):
     return os.path.normpath(os.path.join(cwd, path)).replace("\\", "/") if path else ""
 
 
+def docs_dir(root):
+    return (cfg_value(root, "DOCS_ROOT", "docs") or "docs").strip("/") or "docs"
+
+
+def canon(root, rel):
+    """'<DOCS_ROOT>/x' → 'docs/x' (tên chuẩn bên trong guard), None nếu không thuộc DOCS_ROOT."""
+    d = docs_dir(root)
+    return "docs" + rel[len(d):] if rel == d or rel.startswith(d + "/") else None
+
+
+def real(root, rel):
+    d = docs_dir(root)
+    return d + rel[4:] if d != "docs" and (rel == "docs" or rel.startswith("docs/")) and not (rel == d or rel.startswith(d + "/")) else rel
+
+
 def docs_rel(path, cwd):
     """Đường dẫn tương đối trong docs/ của repo chính, None nếu không thuộc docs/ (hoặc chưa init)."""
     root = find_root(cwd)
     if not root or not path:
         return None
-    rel = os.path.relpath(full_path(path, cwd), root).replace("\\", "/")
-    return rel if rel.startswith("docs/") else None
+    return canon(root, os.path.relpath(full_path(path, cwd), root).replace("\\", "/"))
 
 
 def kb_owners(rel):
@@ -710,6 +726,34 @@ def check_config_approval(tool, ti, cwd):
         block("chỉ user được ghi CONFIG_APPROVED (duyệt cấu hình). Báo user tự sửa dòng đó trong .claude/agent-team.config")
 
 
+USER_ONLY_RES = (
+    (re.compile(r"\bPROOF_GATE=\s*['\"]?0"), "PROOF_GATE=0 (tắt cổng đo bằng máy)"),
+    (re.compile(r"Owner duyệt phương án\s*[:=]\s*\**APPROVED"), "Owner duyệt phương án: APPROVED"),
+)
+PROOF_VERDICT_RE = re.compile(r"\bproof\.py\s+(?:verdict\s+\S+\s+(\S+)|plan-check\b)")
+
+
+def check_user_only(tool, ti, cwd):
+    text = " ".join(str(ti.get(k) or "") for k in ("command", "content", "new_string")) + json.dumps(ti.get("edits") or "", ensure_ascii=False)
+    for rx, what in USER_ONLY_RES:
+        if rx.search(text):
+            block(f"chỉ user được ghi `{what}`. Báo user tự sửa, bạn không ghi")
+    root = find_root(cwd)
+    if root and cfg_value(root, "PLAN_APPROVAL") == "owner" and re.search(r"PLAN_APPROVAL=(?!\s*['\"]?owner)", text):
+        block("PLAN_APPROVAL=owner chỉ user được đổi")
+    writes = tool in ("Write", "Edit", "MultiEdit", "NotebookEdit") and ".agent-team/proof/" in str(ti.get("file_path") or "")
+    if ".agent-team/proof" in text or writes:
+        block("bằng chứng .agent-team/proof/ chỉ ghi bằng `proof.py` (chạy lệnh thật), không sửa tay")
+
+
+def check_proof_verdict(cmd, role):
+    for m in PROOF_VERDICT_RE.finditer(cmd):
+        owner = m.group(1) or "challenger"
+        if owner != role:
+            block(f"`proof.py {'verdict ... ' + owner if m.group(1) else 'plan-check'}` chỉ chính {owner} ghi kết luận của mình"
+                  + ("" if role else " (Lead không ghi thay: gọi agent đó)"))
+
+
 def check_fleet_flag(tool, ti):
     if tool == "Bash" and re.search(r"\bFLEET_(LOGIC_OK|TASK_ID|PROJECT_DIR|MODULE|IT)\s*=", str(ti.get("command") or "")):
         block("biến FLEET_* do tiến trình canh của máy đặt (cờ OK chốt logic do người gắn trên board). Bạn không được tự đặt")
@@ -772,7 +816,7 @@ def task_field(text, name):
 
 
 def tests_not_passed(root, task, allow_not_run):
-    path = os.path.join(root, "docs", "testing", "test-report.md")
+    path = os.path.join(root, docs_dir(root), "testing", "test-report.md")
     if not os.path.isfile(path):
         return []
     blocking = {"FAIL", "BLOCKED"} | (set() if allow_not_run else {"NOT RUN"})
@@ -923,12 +967,12 @@ def kb_changed(root):
         return None
     _, changed = git(root, "diff", "--name-only", "--relative", mb)
     _, new = git(root, "ls-files", "--others", "--exclude-standard")
-    return any(is_kb_file(f) for f in changed.splitlines() + new.splitlines())
+    return any(is_kb_file(canon(root, f) or "") for f in changed.splitlines() + new.splitlines())
 
 
 def e2e_evidence_missing(root, task):
     """E2E: PASS phải có ảnh ở mọi chiều rộng trong VIEWPORTS: docs/testing/evidence/<task>/*-<rộng>.png."""
-    rel = f"docs/testing/evidence/{task}"
+    rel = real(root, f"docs/testing/evidence/{task}")
     d = os.path.join(root, rel)
     files = os.listdir(d) if os.path.isdir(d) else []
     widths = cfg_value(root, "VIEWPORTS", "1280").split() or ["1280"]
@@ -965,11 +1009,11 @@ def run_trace_check(root, task, stage):
 def product_gate(root, stage, is_app):
     """App Mode. S3: task APP qua gap-check; task khác chờ owner duyệt.
     S6: mọi task trong app (đang có APP.md) phải để docs/product đúng + SPEC.md mới."""
-    has_app = os.path.isfile(os.path.join(root, PRODUCT_APP))
+    has_app = os.path.isfile(os.path.join(root, real(root, PRODUCT_APP)))
     if stage == "S3" and is_app:
         return run_gap_check(root)
     if stage == "S3" and has_app:
-        v = task_field(open(os.path.join(root, PRODUCT_APP), encoding="utf-8", errors="ignore").read(), "Owner duyệt")
+        v = task_field(open(os.path.join(root, real(root, PRODUCT_APP)), encoding="utf-8", errors="ignore").read(), "Owner duyệt")
         if (v.split() or [""])[0].upper() != "APPROVED":
             return [f"{PRODUCT_APP}: Owner duyệt: APPROVED (App Mode chưa qua cổng owner)"]
     if stage == "S6" and has_app:
@@ -980,7 +1024,7 @@ def product_gate(root, stage, is_app):
 def module_gate(root, stage, text):
     """Task con của module mới (TASK.md `- Module: docs/product/modules/<tên>`):
     S3 chờ owner duyệt ở MODULE.md; S6 tài liệu module phải đúng + SPEC.md mới."""
-    d = task_field(text, "Module").split(" ")[0].strip("`/")
+    d = real(root, task_field(text, "Module").split(" ")[0].strip("`/"))
     if not d or d.upper().startswith("N/A"):
         return []
     status = os.path.join(root, d, "MODULE.md")
@@ -1009,7 +1053,7 @@ def table_rows(path, first_re):
 
 def mocks_missing(root, task_dir, text):
     """Sổ MOCKS.md: dòng chờ task này (module: cả task đã DONE) phải VERIFIED và file mock đã xoá."""
-    d = task_field(text, "Module").split(" ")[0].strip("`/")
+    d = real(root, task_field(text, "Module").split(" ")[0].strip("`/"))
     module = bool(d) and not d.upper().startswith("N/A")
     book = os.path.join(root, d, "MOCKS.md") if module else os.path.join(task_dir, "MOCKS.md")
     task = os.path.basename(task_dir)
@@ -1169,7 +1213,7 @@ def check_agent_background(ti, role):
 def check_stage_change(new_stage, cwd):
     """Lead đổi giai đoạn: TASK.md (task mới nhất) phải đủ điều kiện."""
     root = find_root(cwd)
-    base = os.path.join(root, DOCS_DIR) if root else ""
+    base = os.path.join(root, real(root, DOCS_DIR)) if root else ""
     if not root or not new_stage or not os.path.isdir(base):
         return
     tasks = [os.path.join(base, d, "TASK.md") for d in os.listdir(base) if os.path.isfile(os.path.join(base, d, "TASK.md"))]
@@ -1220,23 +1264,29 @@ def check_stage_change(new_stage, cwd):
         miss += product_gate(root, "S6", False)
         miss += module_gate(root, "S6", text)
         miss += mocks_missing(root, os.path.dirname(latest), text)
+    miss += load_script("proof").missing(root, os.path.basename(os.path.dirname(latest)), new_stage,
+                                         open(latest, encoding="utf-8", errors="ignore").read())
     if miss:
         block(f"chưa đủ điều kiện sang {new_stage}. Thiếu trong {os.path.relpath(latest, root)}: {'; '.join(miss)}")
 
 
 def latest_task(root):
-    base = os.path.join(root, DOCS_DIR)
+    base = os.path.join(root, real(root, DOCS_DIR))
     tasks = [os.path.join(base, d, "TASK.md") for d in os.listdir(base)] if os.path.isdir(base) else []
     tasks = [t for t in tasks if os.path.isfile(t)]
     return max(tasks, key=os.path.getmtime) if tasks else None
 
 
-def load_board():
+def load_script(name):
     import importlib.util
-    spec = importlib.util.spec_from_file_location("board", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "board.py"))
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", f"{name}.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def load_board():
+    return load_script("board")
 
 
 def check_plan(ti, cwd):
@@ -1378,8 +1428,9 @@ def path_allowed(rel, role, cwd):
         return False
     if not role:
         return True
-    if rel.startswith("docs/"):
-        return docs_verdict(rel, role, cwd) is None
+    c = canon(find_root(cwd) or cwd, rel)
+    if c:
+        return docs_verdict(c, role, cwd) is None
     if role in READONLY_ROLES:
         return False
     return z is None or z == OWNER_ZONE.get(role)
@@ -1613,6 +1664,7 @@ def main():
         sys.exit(0)
 
     check_config_approval(tool, ti, cwd)
+    check_user_only(tool, ti, cwd)
     check_fleet_flag(tool, ti)
 
     if tool in ("Agent", "Task") and not role:
@@ -1647,6 +1699,7 @@ def main():
         if board_segments(cmd.split("\n", 1)[0]):
             cmd = strip_heredocs(cmd)
         check_board(cmd, role)
+        check_proof_verdict(cmd, role)
         if role and re.search(r"\bpool\.py\b", cmd):
             block("pool.py (điều phối task, worktree, merge) chỉ Lead dùng")
         check_forever(cmd)

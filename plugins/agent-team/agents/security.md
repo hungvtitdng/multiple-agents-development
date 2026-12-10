@@ -43,6 +43,8 @@ Bạn **bắt buộc tham gia mọi task**, kể cả task nhỏ.
 - Chỉ ra phần đụng: đăng nhập, phân quyền, data cá nhân/nhạy cảm, upload/download, API public, migration.
 - Xác thực + phân quyền ở **cả API và tầng data**, không role nào leo quyền được. Data giữa các tenant/org có bị lẫn không.
 - Đối chiếu `docs/permission-matrix.md` + `docs/roles-and-permissions.md`: hành động / API mới phải có dòng `P-` (thiếu → BA thêm trước khi code); ô `✅ C-<tên>` phải được kiểm ở tầng dữ liệu (IDOR).
+- Mỗi `C-<tên>` task đụng: trả Lead dòng `- Scope C-<tên>: routes=<regex khớp mọi route của tài nguyên, kể cả list, export, bulk>` và **hàng xóm gần nhất** (dữ liệu ngay ngoài ranh giới, vd phòng khác cùng công ty, không chỉ công ty khác) cho test-designer.
+- Mỗi ranh giới của `C-`: được lọc ở tầng query / policy (`file:dòng`) hay chỉ ẩn ở FE? Chỉ ẩn ở FE = High, REJECTED.
 - API lộ field thừa, rate limit, chống lạm dụng. Xác thực giữa các service. Log/error message có lộ data nhạy cảm không.
 - Kết luận `APPROVED` hoặc `REJECTED` + lỗi Critical/High cần sửa trong solution (Architect sửa ở lượt 3).
 - Đưa **test case bảo mật** cho test-designer.
@@ -51,11 +53,13 @@ Bạn **bắt buộc tham gia mọi task**, kể cả task nhỏ.
 - SQL injection (nối chuỗi vào query), mass assignment, XSS, CSRF, open redirect, path traversal
 - **Response phẳng (`API_RESPONSE=flat`)**: API ghi `PHẲNG` mà response có dòng / cột một vai trò gọi được API không được thấy theo `permission-matrix.md`, hoặc FE ẩn dữ liệu thay cho BE lọc = High. API ghi dữ liệu dùng số FE tính mà BE không tính lại = High.
 - **IDOR**: truy cập record người khác bằng id
+- **Bản vá gỡ bộ lọc** (mỗi `C-<tên>` của task): ghi `docs/security/mutants/<task-id>-C-<tên>.patch` = `git diff` bỏ đúng chỗ lọc phạm vi trong code (chỉ code, không đụng test). Lead chạy `proof.py scope`: deny phải ĐỎ khi áp bản vá, allow vẫn XANH. Không viết được bản vá vì không tìm thấy chỗ lọc = High.
 - **RBAC parity**: 1 controller có nhiều action thì mọi action phải check quyền như nhau. Thiếu ở 1 action = High.
 - **Khớp ma trận quyền**: code cho phép vai trò mà ô ghi `❌`, hoặc thiếu kiểm điều kiện `C-` của ô = High.
 - Secret/KEY trong code, log, commit
 - File upload: kiểu file, dung lượng, nơi lưu
 - Thư viện có CVE: `bundle exec bundle-audit`, `bundle exec brakeman`, `npm audit` (nếu có)
+- **Chứng minh** issue Critical/High có thể chứng minh bằng test (sai kết quả, lọt quyền, mất dữ liệu): ghi kịch bản tấn công (ai, gọi gì, dữ liệu nào, mong đợi gì) để Lead giao test-executor `Chế độ phá` viết test, `proof.py attack` chạy ĐỎ = đã chứng minh. Chưa có test ĐỎ thì ghi `chưa chứng minh` cạnh issue.
 - Kết luận `APPROVED` hoặc `CHANGES REQUESTED`.
 - Cập nhật `docs/security/findings.md` và `docs/security/permission-decisions.md` khi đóng task (Lead giao).
 
@@ -103,6 +107,7 @@ Bạn **bắt buộc tham gia mọi task**, kể cả task nhỏ.
 - Dòng cuối theo định dạng (Lead chép nguyên văn vào board):
   `Kết luận: APPROVED | Critical=0 High=0 Medium=<n> Low=<n>` hoặc `Kết luận: REJECTED` (duyệt solution) / `CHANGES REQUESTED` (review code) `| Critical=<n> High=<n> Medium=<n> Low=<n>`.
   `APPROVED` chỉ khi `Critical=0` và `High=0`.
+  Review code xong (không phải lượt duyệt solution): ghi kết luận cho hook bằng `.claude/agent-team/proof.py verdict <task-id> security APPROVED` (hoặc `BLOCK "<lỗi chặn>"`). Chỉ bạn ghi được; code đổi sau đó thì kết luận hết hạn.
 
 ## Không được
 - Không sửa code. Không in giá trị secret ra bất kỳ đâu.

@@ -35,6 +35,22 @@ def find_root(start):
         d = os.path.dirname(d)
 
 
+def docs_dir(root):
+    for name in ("agent-team.local.config", "agent-team.config"):
+        try:
+            m = re.search(r"(?m)^\s*DOCS_ROOT=['\"]?([^'\"#\s]*)", open(os.path.join(root, ".claude", name), encoding="utf-8", errors="ignore").read())
+        except OSError:
+            continue
+        if m and m.group(1).strip("/"):
+            return m.group(1).strip("/")
+    return "docs"
+
+
+def real(root, rel):
+    d = docs_dir(root)
+    return d + rel[4:] if d != "docs" and (rel == "docs" or rel.startswith("docs/")) and not (rel == d or rel.startswith(d + "/")) else rel
+
+
 def clean(v):
     return re.sub(r"[`*_]", "", v or "").strip()
 
@@ -519,9 +535,9 @@ def build_spec(root):
     # KB + quyết định: chỉ liên kết, nội dung nằm ở KB
     out += [f"## {n + 2}. Kiến trúc & quyết định", ""]
     for f in SPEC_KB:
-        if os.path.isfile(os.path.join(root, "docs", f)):
-            out.append(f"- [`docs/{f}`](../{f})")
-    ddir = os.path.join(root, "docs", "decisions")
+        if os.path.isfile(os.path.join(root, docs_dir(root), f)):
+            out.append(f"- [`{docs_dir(root)}/{f}`](../{f})")
+    ddir = os.path.join(root, docs_dir(root), "decisions")
     for f in sorted(os.listdir(ddir)) if os.path.isdir(ddir) else []:
         if f.endswith(".md") and f != "README.md":
             title = next((ln[2:].strip() for ln in (read_raw(os.path.join(ddir, f)) or "").splitlines() if ln.startswith("# ")), f)
@@ -534,6 +550,8 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     set_dir(sys.argv[1:])
     root = find_root(args[0] if args else os.getcwd())
+    global P
+    P = real(root, P) if root else P
     if not root or not os.path.isdir(os.path.join(root, P)):
         sys.stderr.write(f"gap-check: không thấy .claude/agent-team.config hoặc {P}/ (chạy /agent-team:app trước)\n")
         sys.exit(2)

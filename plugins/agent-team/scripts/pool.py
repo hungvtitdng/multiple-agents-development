@@ -88,6 +88,11 @@ def cfg(root, key, default):
     return default
 
 
+def real(root, rel):
+    d = cfg(root, "DOCS_ROOT", "docs").strip("/") or "docs"
+    return d + rel[4:] if d != "docs" and (rel == "docs" or rel.startswith("docs/")) and not (rel == d or rel.startswith(d + "/")) else rel
+
+
 def connect(root):
     os.makedirs(os.path.join(root, ".agent-team"), exist_ok=True)
     db = sqlite3.connect(os.environ.get("AGENT_TEAM_BOARD_DB") or os.path.join(root, ".agent-team", "board.db"), timeout=15)
@@ -198,7 +203,7 @@ def module_deps_ok(db, root, m, need):
             continue
         if me["deps"] == ["*"]:
             return False
-        has_contract = reasons.get((m, d)) == "contract" and os.path.isfile(os.path.join(root, contract_path(d)))
+        has_contract = reasons.get((m, d)) == "contract" and exists_at(root, "", contract_path(d))
         if has_contract or (need == "design" and st == "SPLIT"):
             continue
         return False
@@ -218,7 +223,7 @@ def module_wait(db, root, m):
     for d in deps:
         if mod_state(db, root, d, rows) == "DONE":
             continue
-        if reasons.get((m, d)) == "contract" and os.path.isfile(os.path.join(root, contract_path(d))) and me["deps"] != ["*"]:
+        if reasons.get((m, d)) == "contract" and exists_at(root, "", contract_path(d)) and me["deps"] != ["*"]:
             continue
         out.append(d + (" (contract)" if reasons.get((m, d)) == "contract" else ""))
     return out
@@ -327,7 +332,7 @@ def module_description(root, x, reqs):
 def screen_specs(root, text):
     out = []
     for s in sorted(set(re.findall(r"\bS-\d+\b", text)), key=lambda x: int(x[2:])):
-        path = next((p for p in (os.path.join(root, d, f"{s}.md") for d in ("docs/product/screens", ".agent-team/screens")) if os.path.isfile(p)), None)
+        path = next((p for p in (os.path.join(root, d, f"{s}.md") for d in (real(root, "docs/product/screens"), ".agent-team/screens")) if os.path.isfile(p)), None)
         if path:
             out.append({"path": f"{s}.md", "content": open(path, encoding="utf-8").read()})
         elif os.environ.get("FLEET_PROJECT_DIR"):
@@ -339,7 +344,7 @@ def cmd_export_logic(root):
     if not os.environ.get("FLEET_PROJECT_DIR"):
         return print("không chạy dưới fleet: owner duyệt logic ngay trong phiên, không ghi file")
     spec = "docs/product/SPEC.md"
-    if not os.path.isfile(os.path.join(root, spec)):
+    if not os.path.isfile(os.path.join(root, real(root, spec))):
         die(f"chưa có {spec} (gap-check.py --spec) → chưa có bản logic để người duyệt")
     task = os.environ.get("FLEET_TASK_ID", "")
     path = fleet_write(root, f"{task}-logic.json", {"task": task, "ready": True, "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1], "spec": spec, "questions": []}, "questions")
@@ -879,6 +884,14 @@ def cleanup_task(root, r):
                 out.append(name)
         except (OSError, subprocess.TimeoutExpired):
             break
+    board = os.path.join(os.path.dirname(os.path.abspath(__file__)), "board.py")
+    for d in {root, wt0 if os.path.isdir(wt0) else root}:
+        try:
+            m = re.search(r"Đã tắt (\d+)", subprocess.run([sys.executable, board, "reap", r["task_id"]], cwd=d, capture_output=True, text=True, timeout=60).stdout)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if m and int(m.group(1)):
+            out.append(f"{m.group(1)} shell nền của agent")
     wt = os.path.join(root, r["worktree"]) if r["worktree"] else ""
     if wt:
         ps = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
@@ -930,8 +943,9 @@ def live_tasks(db, root):
     """Task chưa xong: trong pool (khác DONE) hoặc có TASK.md (thư mục chính / worktree) chưa ghi Trạng thái DONE."""
     ids = {r["task_id"] for r in db.execute("SELECT task_id FROM pool WHERE state != 'DONE'")}
     wt = cfg(root, "WORKTREE_DIR", ".worktrees")
-    for p in glob.glob(os.path.join(root, "docs", "agent-tasks", "*", "TASK.md")) + \
-             glob.glob(os.path.join(root, wt, "*", "docs", "agent-tasks", "*", "TASK.md")):
+    tasks = real(root, "docs/agent-tasks")
+    for p in glob.glob(os.path.join(root, tasks, "*", "TASK.md")) + \
+             glob.glob(os.path.join(root, wt, "*", tasks, "*", "TASK.md")):
         if not TASK_DONE_RE.search(open(p, encoding="utf-8", errors="ignore").read()):
             ids.add(os.path.basename(os.path.dirname(p)))
     return {task_slug(t) for t in ids}
@@ -1312,6 +1326,7 @@ def fetch(root):
 
 def show(root, ref, path):
     """Nội dung file ở ref (vd origin/develop), '' nếu không có."""
+    path = real(root, path)
     code, out = git(root, "show", f"{ref}:{path}") if ref else (1, "")
     if code:
         try:
@@ -1322,6 +1337,7 @@ def show(root, ref, path):
 
 
 def exists_at(root, ref, path):
+    path = real(root, path)
     if not ref:
         return os.path.exists(os.path.join(root, path))
     return git(root, "cat-file", "-e", f"{ref}:{path}")[0] == 0
@@ -1454,10 +1470,10 @@ def cmd_claim(db, root, a):
     code, out = git(root, "switch", "-c", br, ref)
     if code:
         die(f"không tạo được branch {br}: {out[:200]}")
-    p = os.path.join(root, APP_MD)
+    p = os.path.join(root, real(root, APP_MD))
     text = open(p, encoding="utf-8").read()
     open(p, "w", encoding="utf-8").write(set_row(text, m, **{"Người chạy": me, "Trạng thái": "DESIGN", "Task-id": tid}))
-    git(root, "add", APP_MD)
+    git(root, "add", real(root, APP_MD))
     code, out = git(root, "commit", "-m", f"[lead] {tid}: nhận {m}")
     if code:
         die(f"commit lỗi: {out[:200]}")
@@ -1488,8 +1504,8 @@ def cmd_sync(db, root, a):
     if code or n.strip() == "0":
         print(f"Đã mới nhất so với {ref}")
         return
-    _, docs = git(root, "diff", "--name-only", f"HEAD...{ref}", "--", "docs/")
-    _, code_files = git(root, "diff", "--name-only", f"HEAD...{ref}", "--", ".", ":!docs")
+    _, docs = git(root, "diff", "--name-only", f"HEAD...{ref}", "--", real(root, "docs") + "/")
+    _, code_files = git(root, "diff", "--name-only", f"HEAD...{ref}", "--", ".", ":!" + real(root, "docs"))
     _, br = git(root, "rev-parse", "--abbrev-ref", "HEAD")
     code, out = git(root, "merge", "--no-ff", "-m", f"[lead] {br.split('/', 1)[-1]}: đồng bộ {ref}", ref)
     if code:
@@ -1547,7 +1563,7 @@ def cmd_handoff(db, root, a):
     nore = [f"{r['M']}→{d}" for r in rows for d in r["deps"] if d != "*" and (r["M"], d) not in reasons]
     item(not nore, "mỗi phụ thuộc có lý do (mục `## Lý do phụ thuộc`: `- M-5 → M-1 (contract|code): ...`)", ", ".join(nore[:8]))
     heavy = [r["M"] for r in rows if (r.get("Loại", "").split() or [""])[0].upper() in ("NẶNG", "LỚN")]
-    noc = [m for m in heavy if not os.path.isfile(os.path.join(root, contract_path(m)))]
+    noc = [m for m in heavy if not exists_at(root, "", contract_path(m))]
     item(not noc, "contract module NẶNG (docs/product/contracts/M-n.md)", ", ".join(noc))
     tabs = schema_tables(root)
     if tabs:

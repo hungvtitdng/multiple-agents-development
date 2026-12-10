@@ -11,6 +11,7 @@
 
 ## Điều kiện (phạm vi dữ liệu)
 > Giới hạn dữ liệu user được chạm (của mình, chi nhánh mình, tenant mình, trạng thái nào). Ma trận ghi mã `C-<tên>`, không chép lại nội dung.
+> Ranh giới: dữ liệu bị giới hạn theo chiều nào (vd phòng ban của user). Hàng xóm gần nhất: dữ liệu ngay ngoài ranh giới (vd phòng khác cùng công ty), kèm các cấp cha ngoài ranh giới (vd công ty khác). `kb-check` chặn khi 2 cột này trống.
 
-| C | Điều kiện | Kiểm ở đâu (API / query / policy) | Nhãn | Nguồn |
-|---|---|---|---|---|
+| C | Điều kiện | Ranh giới | Hàng xóm gần nhất | Kiểm ở đâu (API / query / policy) | Nhãn | Nguồn |
+|---|---|---|---|---|---|---|

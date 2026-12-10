@@ -3,9 +3,11 @@
 Project dùng plugin `agent-team`. Chạy task: `/agent-team:task <task>`. Module mới trong app đang chạy (owner duyệt qua form, rồi chia task con): `/agent-team:module <ý tưởng>`. Làm cả app từ ý tưởng: `/agent-team:app <ý tưởng>` (tài liệu sản phẩm ở `docs/product/`, owner duyệt rồi mới code). Làm tiếp task dang dở: `/agent-team:resume <task-id>`. Hỏi về logic dự án (chỉ đọc, có dẫn nguồn): `/agent-team:ask <câu hỏi>`. Dựng/làm đầy KB từ code: `/agent-team:kb`.
 
 - Config project: `.claude/agent-team.config` (nhánh gốc, đường dẫn BE/FE/test, DB riêng của task, lint/format, `REPOS` nếu nhiều repo)
+- Thư mục tài liệu = `DOCS_ROOT` trong config (mặc định `docs`). Mọi đường dẫn `docs/...` trong plugin, prompt, skill nghĩa là `<DOCS_ROOT>/...`: đọc / ghi đúng thư mục đó, không đụng `docs/` khác khi `DOCS_ROOT` khác `docs`.
 - Mọi tài liệu nằm trong `docs/` (Knowledge Base, **đọc trước khi làm**, mỗi thư mục có chủ ghi riêng, xem `docs/README.md`). Quy chuẩn code ở `docs/engineering/`.
 - Nhiều repo con (`REPOS`): `.claude/`, `docs/` nằm ở repo chính; mỗi repo có branch `task/<task-id>` riêng, commit/push bằng `git -C <repo> ...`
 - Tài liệu mỗi task: `docs/agent-tasks/<task-id>/` gồm `TASK.md`, `CONTEXT.md` (Scout), `board/` (Lead ghi)
+- Cổng S3 / S5 / S6 đo bằng máy (`.claude/agent-team/proof.py`): test, lint, E2E, test mới đỏ trên nhánh gốc, kết luận do chính reviewer / security / challenger ghi. Code đổi sau khi đo → đo lại. Dòng PASS / APPROVED trong TASK.md không đủ để qua.
 - Migration/test DB: chỉ qua `.claude/agent-team/agent-db.sh` (DB riêng của task, không đụng DB hiện tại). File migration **chỉ sinh** bằng `agent-db.sh generate` (generator trong container), không tự tạo/đổi tên (guard chặn).
 - Báo cáo mỗi task: `docs/agent-tasks/<task-id>/task-<task-id>-report.html` (gửi client) + `task-<task-id>-report.md` (`board.py report`).
 - Báo cáo dự án: `docs/report/REPORT.md` (1 file, `board.py report` tự tạo lại): % module / yêu cầu / task xong, mọi giả định team tự quyết, logic (yêu cầu, luồng, quy tắc), chi tiết từng task.
@@ -34,3 +36,7 @@ Project dùng plugin `agent-team`. Chạy task: `/agent-team:task <task>`. Modul
   - Việc nhiều bước thì đánh số, mỗi bước một hành động. Danh sách dài thì gom nhóm, tối đa 5 mục mỗi nhóm.
   - Lỗi: nêu nguyên nhân + cách sửa. Ước lượng thời gian bằng số cụ thể.
   - Cuối cùng: đúng 1 việc user làm được trong 2 phút (nếu còn việc mở).
+  - Nhắc lại mục / cách / bước / file đã nói trước thì kèm 3-8 chữ nói nó là gì, vd "cách 2 (dev biết trước case)".
+  - Mã nội bộ (S1-S6, P1, C-, AC-n, TC-n, tên lệnh) giải thích 2-5 chữ trong ngoặc ở lần đầu mỗi tin nhắn.
+  - Câu hỏi tự đứng được: đọc riêng vẫn biết sẽ làm gì, ở file nào. Không "làm cái đó", "cách trên".
+  - Không đánh số lại lựa chọn giữa các lượt: gọi bằng tên ngắn, không gọi "mục 2".

@@ -68,5 +68,23 @@ check("S5 chưa có test-report", code, 1)
 code, out = run(project(), task="T2")
 check("không có TASK.md", code, 2)
 
+ST = TASK + "- Security: ✅ C-own-dept\n"
+code, out = run(project(task=ST))
+check("C- chưa có case request trong phạm vi + hàng xóm", (code, "C-own-dept chưa có test case request" in out), (1, True))
+SC = CASES + "| TC-3 | AC-1 | request | C-own-dept, trong phạm vi | x | y |\n"
+code, out = run(project(task=ST, cases=SC))
+check("C- thiếu case hàng xóm", (code, "'hàng xóm'" in out and "'trong phạm vi'" not in out), (1, True))
+code, out = run(project(task=ST, cases=SC + "| TC-4 | AC-1 | E2E | C-own-dept, hàng xóm (phòng B) | x | y |\n"))
+check("C- case hàng xóm bằng E2E không tính", code, 1)
+code, out = run(project(task=ST, cases=SC + "| TC-4 | AC-1 | request | C-own-dept, hàng xóm (phòng B) | x | y |\n"))
+check("C- đủ case request trong phạm vi + hàng xóm", (code, out.strip()), (0, "DU"))
+
+kd = tempfile.mkdtemp()
+for rel, text in ((".claude/agent-team.config", "DOCS_ROOT=kevin-docs\n"), ("kevin-docs/agent-tasks/T1/TASK.md", TASK), ("kevin-docs/testing/cases/T1.md", CASES)):
+    os.makedirs(os.path.dirname(os.path.join(kd, rel)), exist_ok=True)
+    open(os.path.join(kd, rel), "w", encoding="utf-8").write(text)
+code, out = run(kd)
+check("DOCS_ROOT=kevin-docs: đọc TASK + test case trong kevin-docs", (code, out.strip()), (0, "DU"))
+
 print(f"\n{total - fail}/{total} pass")
 sys.exit(1 if fail else 0)

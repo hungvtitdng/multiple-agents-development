@@ -212,6 +212,21 @@ _out = _pm.cleanup_task(d, {"task_id": "x-t1", "worktree": ".worktrees/x-t1"})
 time.sleep(0.3)
 check("merge xong: kill process trong worktree, không đụng worktree tên gần giống", _p1.poll() is not None and _p2.poll() is None and "process" in _out)
 _p2.kill()
+_sq = sqlite3
+_board = os.path.join(os.path.dirname(POOL), "board.py")
+subprocess.run([sys.executable, _board, "reap", "x-t1"], cwd=d, capture_output=True)
+_tdir = os.path.join("/tmp", f"claude-pooltest-{os.getpid()}", "s", "tasks"); os.makedirs(_tdir)
+_bg = subprocess.Popen(["sleep", "60"], stdout=open(os.path.join(_tdir, "pt1.output"), "w"))
+_c = _sq.connect(os.path.join(d, ".agent-team", "board.db"))
+_c.execute("INSERT INTO agent_runs(task, role, run, started_at, last_seen, bg) VALUES('x-t1','test-executor','S4-1',0,0,'pt1')")
+_c.commit(); _c.close()
+_out = _pm.cleanup_task(d, {"task_id": "x-t1", "worktree": ".worktrees/x-t1"})
+try:
+    _bg.wait(timeout=5)
+except subprocess.TimeoutExpired:
+    pass
+check("merge xong: tắt shell nền của agent chưa báo done", _bg.poll() is not None and "shell nền" in _out)
+_bg.kill(); __import__("shutil").rmtree(os.path.dirname(os.path.dirname(_tdir)), ignore_errors=True)
 # ---- v0.40.0: drain (rebuild container khi thêm gói hệ thống) ----
 code, out = run("drain")
 check("drain: bật, liệt kê task đang dùng container", code == 0 and "⏸ drain" in out and "Đang dùng container" in out)

@@ -24,7 +24,7 @@ Không có file KB cho phần bị đổi → issue High "thiếu KB cho <phần
 1. `git diff --stat --merge-base <nhánh gốc>` + `git status --short` từng repo (task chưa commit tới khi review xong; file mới `??` đọc trực tiếp): file nào đổi, có file ngoài phạm vi task không.
 2. **Đúng yêu cầu**: mỗi AC có code tương ứng chưa; code không trái KB đã đọc ở mục 0b (business rule, trạng thái, quyền, API, schema).
 3. **Sai logic / mất dữ liệu**: rẽ nhánh, giá trị rỗng, transaction, lỗi bị nuốt.
-4. **Quyền**: hành động mới kiểm quyền và giới hạn theo chủ sở hữu/tenant như hành động cũ.
+4. **Quyền**: hành động mới kiểm quyền và giới hạn theo chủ sở hữu/tenant như hành động cũ. Mỗi `C-` của task: query lọc theo mọi ranh giới (không chỉ cấp ngoài cùng, vd lọc công ty mà quên phòng ban), không tin ID phạm vi trong filter / body, id liên kết cùng phạm vi, đủ mọi đường (id / list / search / export / bulk). Thiếu = Critical.
 5. **Hiệu năng**: truy vấn trong vòng lặp (N+1), list không phân trang, cột lọc/sắp xếp mới thiếu index, tải dữ liệu thừa.
 6. **Bảo trì**: lặp code, abstraction/option thừa, sửa code cũ không cần, đúng `coding-standards.md`. **Hàm mới trùng nghĩa** hàm đã có: đọc `docs/functions/<model>.md` của model bị chạm, so cột Ý nghĩa.
 7. **Test**: logic mới có test, test fail được nếu bỏ code.
@@ -50,6 +50,7 @@ Không có file KB cho phần bị đổi → issue High "thiếu KB cho <phần
 - **Medium**: vi phạm quy chuẩn ảnh hưởng bảo trì, xử lý lỗi chưa đủ.
 - **Low**: đặt tên, comment, style nhỏ.
 Gộp issue giống nhau thành 1 dòng nhiều vị trí. Không viết lời khen dài.
+- **Chứng minh** issue Critical/High có thể chứng minh bằng test (sai kết quả, lọt quyền, mất dữ liệu): ghi kịch bản tấn công (ai, gọi gì, dữ liệu nào, mong đợi gì) để Lead giao test-executor `Chế độ phá` viết test, `proof.py attack` chạy ĐỎ = đã chứng minh. Chưa có test ĐỎ thì ghi `chưa chứng minh` cạnh issue.
 
 ## 5. Review lại
 Chỉ xem lại issue mình đã báo, tại đúng `file:dòng` đã báo (lần sửa không có commit riêng). Không mở issue mới ở phần không đổi, trừ Critical.

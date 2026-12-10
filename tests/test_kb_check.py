@@ -48,6 +48,17 @@ for dp, _, fs in os.walk(TPL):
         write(proj, os.path.join("docs", rel), open(os.path.join(dp, f), encoding="utf-8").read())
 code, rows = run(proj)
 check("khung template chưa điền -> thiếu", code, 1)
+
+kd = tempfile.mkdtemp()
+write(kd, ".claude/agent-team.config", 'BE_PATHS="app"\nDOCS_ROOT=kevin-docs\n')
+write(kd, "docs/business-rules.md", "docs của người khác\n")
+for dp, _, fs in os.walk(TPL):
+    for f in fs:
+        rel = os.path.relpath(os.path.join(dp, f), TPL)
+        write(kd, os.path.join("kevin-docs", rel), open(os.path.join(dp, f), encoding="utf-8").read())
+_, krows = run(kd)
+check("DOCS_ROOT=kevin-docs: đọc KB trong kevin-docs, cùng kết quả như docs/",
+      sorted((r["file"], r["why"]) for r in krows), sorted((r["file"], r["why"]) for r in rows))
 check("khung template: mọi file bắt buộc đều THIẾU", sum(not r["ok"] for r in rows) >= 16, True)
 
 for name in ("a", "b", "c", "policy"):
@@ -61,7 +72,8 @@ FILLED = (f"verified-at: {SHA}\n| BR-1 | x | y | z | Assumption | app/a.rb:10 |\
           "| BR-2 | x | y | z | Observed | app/b.rb:20 |\n| BR-3 | x | y | z | Assumption | app/c.rb:30 |\n")
 ROLES = (f"# R\nverified-at: {SHA}\n| Vai trò | Mô tả | Gán bởi | Kế thừa | Nhãn | Nguồn |\n|---|---|---|---|---|---|\n"
          "| Chủ | | | | Observed | app/policy.rb:1 |\n| Khách | | | | Observed | app/policy.rb:2 |\n\n"
-         "| C | Điều kiện | Kiểm ở đâu | Nhãn | Nguồn |\n|---|---|---|---|---|\n| C-own | của mình | query | Observed | app/policy.rb:3 |\n")
+         "| C | Điều kiện | Ranh giới | Hàng xóm gần nhất | Kiểm ở đâu | Nhãn | Nguồn |\n|---|---|---|---|---|---|---|\n"
+         "| C-own | của mình | user | user khác | query | Observed | app/policy.rb:3 |\n")
 MATRIX = (f"# M\nverified-at: {SHA}\n| P | Hành động | Chủ | Khách | Page / API | Nhãn | Nguồn |\n|---|---|---|---|---|---|---|\n"
           "| P-booking.cancel | Huỷ | ✅ | ✅ C-own + BR-2 | S-4 | Observed | app/policy.rb:5 |\n")
 FLOWS = f"# F\nverified-at: {SHA}\n## F-1: Đặt lịch\n| Bước | Ai | Page | Hành động | P | BR | Nếu lỗi | Nguồn |\n|---|---|---|---|---|---|---|---|\n| 1 | Khách | S-1 | huỷ | P-booking.cancel | BR-1 | - | app/a.rb:1 |\n"
@@ -110,6 +122,9 @@ case("page trỏ F- không có -> thiếu", "docs/modules/trip/screens/huy.md", 
 case("page thiếu verified-at -> thiếu", "docs/modules/trip/screens/huy.md", SCREEN.replace(f"- verified-at: {SHA}\n", ""), "verified-at")
 case("module trong danh sách chưa có README", "docs/modules/README.md", "| Module | Code |\n|---|---|\n| order | app/order |\n", "order", "docs/modules/README.md")
 case("route trỏ file KB không có", "docs/modules/README.md", "| Route | Module | File KB | File code |\n|---|---|---|---|\n| /x | trip | trip/screens/khong.md | |\n", "không có", "docs/modules/README.md")
+
+case("C- thiếu cột Ranh giới / Hàng xóm -> thiếu", "docs/roles-and-permissions.md", ROLES.replace("| Ranh giới | Hàng xóm gần nhất ", "").replace("|---|---|---|---|---|---|---|", "|---|---|---|---|---|").replace("| user | user khác ", ""), "thiếu cột Ranh giới")
+case("C- để trống Hàng xóm gần nhất -> thiếu", "docs/roles-and-permissions.md", ROLES.replace("| user khác |", "| |"), "C-own thiếu hàng xóm")
 
 # ---- quy chuẩn BE-n / FE-n ----
 BE = "docs/engineering/backend.md"

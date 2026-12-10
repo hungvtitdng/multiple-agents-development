@@ -14,18 +14,22 @@
 - Thiết kế module: N/A (ĐÃ CHIA: đường dẫn phương án + API contract đã chốt của module)
 - Module: N/A (task con của module mới: docs/product/modules/<tên>; hook chờ Owner duyệt ở MODULE.md)
 - Tiêu chí nghiệm thu: TODO (chỉ cần cho NHỎ, vd AC ngắn do Lead viết)
-- Phương án chốt: TODO (tên/mô tả; VỪA/LỚN)
+- Phương án chốt: TODO (tên cột ở bảng điểm mục 5 + mô tả, vd `B - thêm bảng refunds`; VỪA/LỚN)
+- File sẽ đổi: TODO (VỪA/LỚN: file / thư mục / glob code phương án sẽ sửa, vd `app/models/refund.rb, app/services/refunds/*`; hook so với diff)
+- Đọc lại yêu cầu: TODO (VỪA/LỚN: OK = user đã xác nhận mục 0b / FLEET = chạy dưới fleet, không chờ user)
+- Owner duyệt phương án: TODO (chỉ khi PLAN_APPROVAL=owner: user tự ghi APPROVED)
 - Gói hệ thống: TODO (KHÔNG / <gói> + lý do: sửa Dockerfile + rebuild TRƯỚC khi code, xem task.md "Gói hệ thống")
 - Workflow: TODO (YES = có design/workflow.md / N/A)
 - UI mockup: TODO (YES = có design/mockup-<màn>.html design full / N/A nếu task không có UI)
 - Security duyệt solution: TODO (APPROVED / N/A)
-- Kết quả test: TODO (PASS / FAIL)
+- Kết quả test: TODO (PASS / FAIL; hook đọc bằng chứng `proof.py run <task-id> test`, không đọc dòng này)
 - Lint/format: TODO (PASS / N/A)
 - Gap còn mở: TODO (số gap chưa đóng ở mục 14; 0 mới sang S5)
 - Chế độ test: FULL (MVP = chỉ test BE + component, E2E: DEFER chạy sau ở M-E2E; mặc định theo TEST_MODE trong config)
 - E2E: TODO (DEFER khi Chế độ test: MVP / PASS = đã chạy ở mọi VIEWPORTS, có ảnh docs/testing/evidence/<task-id>/*-<rộng>.png / N/A khi task không có UI)
 - Code review: TODO (APPROVED)
 - Security review: TODO (APPROVED)
+- Scope C-<tên>: TODO (1 dòng cho mỗi điều kiện C- task đụng: `routes=<regex route> deny=<test,..> allow=<test,..>`; hook đọc bằng chứng `proof.py scope <task-id>`, không đọc dòng này)
 - Converge: TODO (CONVERGED = challenger không còn gap missing / partial / contradicts / unrequested; N/A khi task NHỎ / ĐÃ CHIA không gọi challenger)
 - Điểm chất lượng: TODO (Hoàn thiện/Hoạt động/Giao diện/Mã nguồn do challenger chấm trên app thật, 1-5, vd 4/5/4/4, mọi điểm ≥ 4 mới sang S6; N/A khi không gọi challenger hoặc E2E không phải PASS)
 - Package mới: TODO (KHÔNG / YES = task thêm package / thư viện / gói hệ thống, đã so sánh ở mục 15)
@@ -34,6 +38,15 @@
 
 ## 0. Yêu cầu gốc (nguyên văn, Lead chép từ user, không sửa)
 > Đây là phần duy nhất `challenger` được biết (Lead đưa trong prompt; challenger không đọc file này).
+
+## 0b. Tôi hiểu là (Lead đọc lại, user sửa; VỪA/LỚN)
+> ≤ 200 chữ, lời của Lead. Tách rõ ý user nói và phần team tự thêm. Hook chặn S3 khi 3 dòng dưới còn TODO.
+
+- Vì sao: TODO (việc này để đạt điều gì)
+- Không làm: TODO (phần cố ý để ngoài phạm vi)
+- Thất bại khi: TODO (chạy đúng AC mà vẫn hỏng, vd chậm hơn cách cũ, người dùng phải bấm thêm bước)
+- Ý của user: TODO
+- Team tự thêm: TODO (mặc định team chọn, user chưa nói)
 
 ## 1. Yêu cầu & Acceptance Criteria (BA)
 - AC-<n>: Given ... When ... Then ... (đánh số AC-1, AC-2, ...)

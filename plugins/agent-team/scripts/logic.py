@@ -59,7 +59,7 @@ VERIFY = {
 VERIFY_RE = re.compile(r"(?m)^\**Đã kiểm\**\s*:\s*(.+)$")
 NO_ACTION_RE = re.compile(r"\*\*Làm được gì:\*\*\s*Không có")
 TEST_PATH_RE = re.compile(r"(^|/)(tests?|specs?|e2e|__tests__|cypress|playwright)/|\.(test|spec)\.\w+$|_(test|spec)\.\w+$")
-EVIDENCE_RE = re.compile(r"docs/testing/evidence/[\w./-]*\w")
+EVIDENCE_RE = re.compile(r"[\w.-]*/testing/evidence/[\w./-]*\w")
 DIAGRAM_KINDS = ("F", "ST")
 TABLE_KINDS = ("DB",)
 LABELS = ("Chắc chắn", "Suy đoán")
@@ -93,7 +93,7 @@ MERMAID_PRE = '<pre class="mermaid">'
 
 
 def logic_files(root):
-    paths = sorted(glob.glob(os.path.join(root, LOGIC_DIR, "*.md")))
+    paths = sorted(glob.glob(os.path.join(root, kb.real(root, LOGIC_DIR), "*.md")))
     return [p for p in paths if os.path.basename(p) not in NOT_ITEM_FILES]
 
 
@@ -150,7 +150,7 @@ def tracked(root):
 
 
 def code_files(root):
-    return sorted({f for _, f in tracked(root) if os.path.splitext(f)[1] in CODE_EXT and not NOISE_RE.search(f)})
+    return sorted({f for _, f in tracked(root) if os.path.splitext(f)[1] in CODE_EXT and not NOISE_RE.search(f) and kb.canon(root, f) == f})
 
 
 def names_in(files, patterns):
@@ -195,7 +195,7 @@ def verify_problem(root, item):
         return f"chưa kiểm thật (cần dòng 'Đã kiểm: {' / '.join(allowed)} · <bằng chứng>')"
     if way == BY_TEST and not any(TEST_PATH_RE.search(path) for path, _ in kb.CITE_RE.findall(proof)):
         return "ghi Test tự động nhưng thiếu file test:dòng"
-    if way in (BY_ACTION, BY_OPEN) and not any(os.path.isfile(os.path.join(root, e)) for e in EVIDENCE_RE.findall(proof)):
+    if way in (BY_ACTION, BY_OPEN) and not any(os.path.isfile(os.path.join(root, kb.real(root, e))) for e in EVIDENCE_RE.findall(proof)):
         return "thiếu file bằng chứng trong docs/testing/evidence/"
     if way == NOT_POSSIBLE and len(proof) < 10:
         return "ghi Không kiểm được nhưng thiếu lý do"
@@ -416,8 +416,8 @@ def build(root, title):
             f"Mục có nhãn <span class=\"tag guess\">Suy đoán</span> là chỗ code không nói rõ ý đồ, cần bạn xem trước.</p>"
             f"<nav>{nav}</nav>{warn}{sections}</main><script>{JS}</script>"
             f"{MERMAID_CDN if MERMAID_PRE in sections else ''}</body></html>")
-    out = os.path.join(root, DRAFT if miss else REPORT)
-    stale = os.path.join(root, REPORT if miss else DRAFT)
+    out = os.path.join(root, kb.real(root, DRAFT if miss else REPORT))
+    stale = os.path.join(root, kb.real(root, REPORT if miss else DRAFT))
     if os.path.isfile(stale):
         os.remove(stale)
     open(out, "w", encoding="utf-8").write(page)
@@ -438,7 +438,7 @@ def import_result(root, path):
     unknown = sorted(set(answers) - {i["id"] for i in items})
     if unknown:
         lines += ["", f"Mã trong file kết quả không còn trong {LOGIC_DIR}/: {', '.join(unknown)}"]
-    out = os.path.join(root, LOGIC_DIR, "review.md")
+    out = os.path.join(root, kb.real(root, LOGIC_DIR), "review.md")
     open(out, "w", encoding="utf-8").write("\n".join(lines) + "\n")
     return out, count
 
@@ -461,7 +461,7 @@ def main():
         files, names, unverified = todo(root)
         print("\n".join([f"FILE {f}" for f in files] + [f"BANG {t}" for t in names] + [f"KIEM {i}" for i in unverified]))
         return 0
-    if not os.path.isdir(os.path.join(root, LOGIC_DIR)):
+    if not os.path.isdir(os.path.join(root, kb.real(root, LOGIC_DIR))):
         print(f"chưa có {LOGIC_DIR}/", file=sys.stderr)
         return 2
     if args.cmd == "import":

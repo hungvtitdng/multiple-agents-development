@@ -339,7 +339,20 @@ try:
 except subprocess.TimeoutExpired:
     pass
 check("done: tự tắt shell nền còn sót của agent", code == 0 and "Đã tắt 1 tiến trình" in out and _sh.poll() is not None)
-_sh.kill(); shutil.rmtree(os.path.dirname(os.path.dirname(_td)), ignore_errors=True)
+_sh.kill()
+_tid2 = _tid + "b"
+_sh2 = subprocess.Popen(["sleep", "60"], stdout=open(os.path.join(_td, _tid2 + ".output"), "w"))
+hrun("open", "H1", "S4", "2", "--roles", "test-executor")
+subprocess.run([sys.executable, HB, "post"], input=_json.dumps({"agent_type": "agent-team:test-executor", "tool_name": "Bash", "cwd": hp,
+               "tool_input": {"command": "until false; do sleep 5; done"}, "tool_response": {"backgroundTaskId": _tid2}}), capture_output=True, text=True)
+code, out = hrun("reap", "H1")
+try:
+    _sh2.wait(timeout=5)
+except subprocess.TimeoutExpired:
+    pass
+check("reap: task đóng thì tắt shell nền của agent chưa báo done", code == 0 and "Đã tắt 1 tiến trình" in out and _sh2.poll() is not None)
+check("reap lần 2: không còn gì để tắt", "Đã tắt 0 tiến trình" in hrun("reap", "H1")[1])
+_sh2.kill(); shutil.rmtree(os.path.dirname(os.path.dirname(_td)), ignore_errors=True)
 
 import sqlite3 as _sql3
 # ---- v0.26: agent làm trong worktree → nhịp tim ghi vào board.db của worktree ----

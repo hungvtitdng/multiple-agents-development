@@ -12,6 +12,7 @@ Usage: agent-db.sh <command> <task-id> [args]
   verify   <task-id>          migrate -> rollback -> migrate
   test     <task-id> [args]   chạy TEST_CMD trên clone
   fe-test  <task-id> [args]   chạy FE_TEST_CMD (test component / unit FE)
+  mutation <task-id> <files>  chạy MUTATION_CMD, {files} = danh sách file code cách nhau dấu phẩy
   e2e      <task-id> [args]   chạy app (APP_START_CMD) trên clone rồi E2E_CMD trên máy, theo VIEWPORTS;
                               ảnh bằng chứng ở docs/testing/evidence/<task-id>/
   generate <task-id> <args>   sinh file migration bằng MIGRATION_GEN_CMD, chạy TRONG container app
@@ -206,9 +207,9 @@ e2e_run() {
     base="$E2E_FE_URL"
     wait_url "$base"
   fi
-  evid="$ROOT/docs/testing/evidence/$TASK"
+  evid="$ROOT/${DOCS_ROOT:-docs}/testing/evidence/$TASK"
   mkdir -p "$evid"
-  echo ">> E2E $base | VIEWPORTS=${VIEWPORTS:-1280} | ảnh: docs/testing/evidence/$TASK/"
+  echo ">> E2E $base | VIEWPORTS=${VIEWPORTS:-1280} | ảnh: ${DOCS_ROOT:-docs}/testing/evidence/$TASK/"
   (cd "$ROOT" && BASE_URL="$base" VIEWPORTS="${VIEWPORTS:-1280}" EVIDENCE_DIR="$evid" TASK_ID="$TASK" APP_EXEC="docker exec $APP_RUN" sh -c "$E2E_CMD $*")
 }
 
@@ -364,9 +365,9 @@ schema_e2e() {
   dc exec -d -w "$CPATH" "${ENVS[@]}" -e APP_URL="http://localhost:$port" "$APP_SERVICE" sh -c "$start"
   base="http://localhost:$port"
   APP_RUN="$APP_SERVICE" wait_url "$base"
-  evid="$ROOT/docs/testing/evidence/$TASK"
+  evid="$ROOT/${DOCS_ROOT:-docs}/testing/evidence/$TASK"
   mkdir -p "$evid"
-  echo ">> E2E $base | VIEWPORTS=${VIEWPORTS:-1280} | ảnh: docs/testing/evidence/$TASK/"
+  echo ">> E2E $base | VIEWPORTS=${VIEWPORTS:-1280} | ảnh: ${DOCS_ROOT:-docs}/testing/evidence/$TASK/"
   (cd "$ROOT" && BASE_URL="$base" VIEWPORTS="${VIEWPORTS:-1280}" EVIDENCE_DIR="$evid" TASK_ID="$TASK" APP_EXEC="$APP_EXEC" sh -c "$E2E_CMD $*")
 }
 
@@ -384,6 +385,7 @@ if [ "$CLONE_MODE" = schema ]; then
     main-deps) main_deps ;;
     test)     shift 2; ensure_db; run_schema "$TEST_CMD $*" ;;
     fe-test)  shift 2; [ -n "${FE_TEST_CMD:-}" ] || die "thiếu FE_TEST_CMD trong config"; run_schema "$FE_TEST_CMD $*" ;;
+    mutation) shift 2; [ -n "${MUTATION_CMD:-}" ] || die "thiếu MUTATION_CMD trong config"; ensure_db; run_schema "${MUTATION_CMD//\{files\}/${1:-}}" ;;
     e2e)      shift 2; ensure_db; schema_e2e "$@" ;;
     down)     schema_down ;;
     *) usage ;;
@@ -411,6 +413,11 @@ case "$CMD" in
     shift 2
     [ -n "${FE_TEST_CMD:-}" ] || die "thiếu FE_TEST_CMD trong config"
     run_on_clone "$FE_TEST_CMD $*"
+    ;;
+  mutation)
+    shift 2
+    [ -n "${MUTATION_CMD:-}" ] || die "thiếu MUTATION_CMD trong config"
+    run_on_clone "${MUTATION_CMD//\{files\}/${1:-}}"
     ;;
   e2e)
     shift 2

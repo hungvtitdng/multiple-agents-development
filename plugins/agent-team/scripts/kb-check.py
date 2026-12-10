@@ -52,6 +52,27 @@ REF_RE = {
 }
 
 
+def docs_dir(root):
+    for name in ("agent-team.local.config", "agent-team.config"):
+        try:
+            m = re.search(r"(?m)^\s*DOCS_ROOT=['\"]?([^'\"#\s]*)", open(os.path.join(root, ".claude", name), encoding="utf-8", errors="ignore").read())
+        except OSError:
+            continue
+        if m and m.group(1).strip("/"):
+            return m.group(1).strip("/")
+    return "docs"
+
+
+def real(root, rel):
+    d = docs_dir(root)
+    return d + rel[4:] if d != "docs" and (rel == "docs" or rel.startswith("docs/")) and not (rel == d or rel.startswith(d + "/")) else rel
+
+
+def canon(root, rel):
+    d = docs_dir(root)
+    return "docs" + rel[len(d):] if d != "docs" and (rel == d or rel.startswith(d + "/")) else rel
+
+
 def find_root(start):
     d = os.path.abspath(start)
     while True:
@@ -63,7 +84,7 @@ def find_root(start):
 
 
 def read(root, rel):
-    p = os.path.join(root, rel)
+    p = os.path.join(root, real(root, rel))
     return open(p, encoding="utf-8", errors="ignore").read() if os.path.isfile(p) else None
 
 
@@ -135,18 +156,18 @@ def stale(sha, used):
 
 
 def kb_files(root):
-    rels = [r for r in required(root) if os.path.isfile(os.path.join(root, r))]
-    extra = glob.glob(os.path.join(root, "docs", "modules", "**", "*.md"), recursive=True)
-    extra += glob.glob(os.path.join(root, "docs", "flows", "*.md"))
+    rels = [r for r in required(root) if os.path.isfile(os.path.join(root, real(root, r)))]
+    extra = glob.glob(os.path.join(root, docs_dir(root), "modules", "**", "*.md"), recursive=True)
+    extra += glob.glob(os.path.join(root, docs_dir(root), "flows", "*.md"))
     extra += func_files(root)
-    rels += [os.path.relpath(p, root) for p in extra if os.path.relpath(p, root) not in rels]
+    rels += [canon(root, os.path.relpath(p, root)) for p in extra if canon(root, os.path.relpath(p, root)) not in rels]
     return [r for r in rels if r != "docs/modules/README.md"]
 
 
 def defined(root):
     br_src = [read(root, "docs/business-rules.md")] + [
-        open(p, encoding="utf-8", errors="ignore").read() for p in glob.glob(os.path.join(root, "docs", "modules", "*", "README.md"))]
-    flows = "\n".join(open(p, encoding="utf-8", errors="ignore").read() for p in glob.glob(os.path.join(root, "docs", "flows", "*.md")))
+        open(p, encoding="utf-8", errors="ignore").read() for p in glob.glob(os.path.join(root, docs_dir(root), "modules", "*", "README.md"))]
+    flows = "\n".join(open(p, encoding="utf-8", errors="ignore").read() for p in glob.glob(os.path.join(root, docs_dir(root), "flows", "*.md")))
     return {
         "BR": {c[0] for t in br_src for c in rows_of(t, "BR-")},
         "P": {c[0] for c in rows_of(read(root, "docs/permission-matrix.md"), "P-")},
@@ -195,6 +216,16 @@ def check_rules(text, prefix):
     return why
 
 
+def check_scopes(text):
+    if not rows_of(text, "C-"):
+        return []
+    head, rows = table(text, "c", "điều kiện", "ranh giới", "hàng xóm")
+    if head is None:
+        return ["bảng Điều kiện thiếu cột Ranh giới / Hàng xóm gần nhất"]
+    return [f"{r[0]} thiếu {name}" for r in rows if r[0].startswith("C-")
+            for name in ("ranh giới", "hàng xóm") if not r[col(head, name)].strip()]
+
+
 def check_matrix(root, ids):
     text = read(root, "docs/permission-matrix.md")
     head, rows = table(text, "p", "hành động", "page")
@@ -227,7 +258,7 @@ def check_modules(root):
     head, rows = table(text, "module", "code")
     for r in rows if head else []:
         name = r[col(head, "module")].strip("` ")
-        if name and not os.path.isfile(os.path.join(root, "docs", "modules", name, "README.md")):
+        if name and not os.path.isfile(os.path.join(root, docs_dir(root), "modules", name, "README.md")):
             why.append(f"module '{name}' chưa có modules/{name}/README.md")
     head, rows = table(text, "route", "module", "file kb")
     for r in rows if head else []:
@@ -235,7 +266,7 @@ def check_modules(root):
         if not kb:
             why.append(f"route {r[col(head, 'route')]} chưa có file KB")
             continue
-        p = next((os.path.join(root, b, kb) for b in ("docs/modules", "docs", ".") if os.path.isfile(os.path.join(root, b, kb))), None)
+        p = next((os.path.join(root, b, kb) for b in (real(root, "docs/modules"), docs_dir(root), ".") if os.path.isfile(os.path.join(root, b, kb))), None)
         if p is None:
             why.append(f"route {r[col(head, 'route')]}: {kb} không có")
         elif not VERIFIED_RE.search(open(p, encoding="utf-8", errors="ignore").read()):
@@ -255,7 +286,7 @@ def cfg(root, key):
 
 
 def func_files(root):
-    return sorted(p for p in glob.glob(os.path.join(root, FUNC_DIR, "*.md")) if os.path.basename(p) != "README.md")
+    return sorted(p for p in glob.glob(os.path.join(root, real(root, FUNC_DIR), "*.md")) if os.path.basename(p) != "README.md")
 
 
 def norm_fn(s):
@@ -277,7 +308,7 @@ def indexed(root):
             if len(block) >= 2 and block[0] and block[0][0].lower().startswith("hàm"):
                 for r in block[2:]:
                     if r and r[0] and not r[0].startswith("<") and not any(c.startswith("→") for c in r[1:2]):
-                        out[norm_fn(r[0])] = os.path.relpath(p, root)
+                        out[norm_fn(r[0])] = canon(root, os.path.relpath(p, root))
             block = []
     return out
 
@@ -415,7 +446,7 @@ def required(root):
 def check(root):
     rows, repo_dirs, ids = [], repos(root), defined(root)
     for rel, min_cite in required(root).items():
-        if not os.path.isfile(os.path.join(root, rel)):
+        if not os.path.isfile(os.path.join(root, real(root, rel))):
             rows.append({"file": rel, "ok": False, "why": "chưa có file"})
     for rel in kb_files(root):
         text = read(root, rel)
@@ -437,10 +468,12 @@ def check(root):
         if rel.startswith(("docs/modules/", "docs/flows/")):
             for k, found in refs(text, ("BR", "P", "C", "F")).items():
                 why += [f"trỏ tới {x} không có trong KB tổng" for x in sorted(found - ids[k])][:5]
+        if rel == "docs/roles-and-permissions.md" and m:
+            why += check_scopes(text)[:8]
         if rel == "docs/permission-matrix.md" and m:
             why += check_matrix(root, ids)[:8]
         rows.append({"file": rel, "ok": not why, "why": "; ".join(why), "cites": cites})
-    mods = glob.glob(os.path.join(root, "docs", "modules", "*", "README.md"))
+    mods = glob.glob(os.path.join(root, docs_dir(root), "modules", "*", "README.md"))
     if not mods:
         rows.append({"file": "docs/modules/<tên>/README.md", "ok": False, "why": "chưa có module nào"})
     why = check_modules(root)
@@ -452,12 +485,12 @@ def check(root):
 def index(root):
     """{mã: [file dùng mã]} từ page, action, luồng."""
     out = {}
-    files = glob.glob(os.path.join(root, "docs", "modules", "*", "*", "*.md")) + glob.glob(os.path.join(root, "docs", "flows", "*.md"))
+    files = glob.glob(os.path.join(root, docs_dir(root), "modules", "*", "*", "*.md")) + glob.glob(os.path.join(root, docs_dir(root), "flows", "*.md"))
     for p in sorted(files):
         text = open(p, encoding="utf-8", errors="ignore").read()
         for found in refs(text, ("BR", "P", "C", "F")).values():
             for x in found:
-                out.setdefault(x, []).append(os.path.relpath(p, os.path.join(root, "docs")))
+                out.setdefault(x, []).append(os.path.relpath(p, os.path.join(root, docs_dir(root))))
     return dict(sorted(out.items()))
 
 

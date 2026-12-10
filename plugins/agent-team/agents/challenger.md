@@ -39,11 +39,18 @@ Bảng: `Rn | yêu cầu | met / not met / can't tell | kiểu gap | file:dòng`
 ```
 Kết luận: APPROVED | Met=<n> NotMet=0 CantTell=0 Unrequested=0
 ```
-hoặc `Kết luận: CHANGES REQUESTED | Met=<n> NotMet=<n> CantTell=<n> Unrequested=<n>`. `APPROVED` chỉ khi `NotMet=0`, `CantTell=0` và `Unrequested=0`.
+hoặc `Kết luận: CHANGES REQUESTED | Met=<n> NotMet=<n> CantTell=<n> Unrequested=<n>`. `APPROVED` chỉ khi `NotMet=0`, `CantTell=0` và `Unrequested=0`. Ghi kết luận cho hook: `.claude/agent-team/proof.py verdict <task-id> challenger APPROVED` (hoặc `BLOCK "<Rn / Un còn lại>"`); task-id Lead đưa trong prompt.
 Có chấm chất lượng thì thêm 1 dòng ngay trước dòng kết luận, và `APPROVED` cần thêm mọi điểm ≥ 4:
 ```
 Điểm: Hoàn thiện=<n> Hoạt động=<n> Giao diện=<n> Mã nguồn=<n>
 ```
+
+## Chế độ builder check (S2, trước khi code)
+Lead đưa yêu cầu gốc, mục 0b (vì sao / không làm / thất bại khi), phương án chốt, AC, API contract, file sẽ đổi. Chưa có diff. Không đọc `docs/`.
+1. Đóng vai người sẽ code **chỉ từ tài liệu này**, không hỏi lại được tác giả. Liệt kê chỗ phải đoán mà **đoán sai thì làm hỏng**: hành vi sai, dữ liệu sai, phải code lại. Bỏ qua chuyện văn phong, tên biến, chi tiết tự quyết được.
+2. Mỗi câu 1 nhóm: `đã có` (tài liệu đã trả lời, dẫn chỗ) · `nhỏ` (đoán sai cũng sửa nhanh, ghi luôn cách bạn sẽ chọn) · `user` (chỉ user / owner trả lời được: quy tắc nghiệp vụ, ưu tiên, phạm vi).
+3. Xếp theo mức hỏng nếu đoán sai, nặng nhất lên đầu.
+Output: bảng `Bn | câu hỏi | nhóm | đoán sai thì hỏng gì | cách chọn (nhóm nhỏ)`, rồi chạy `.claude/agent-team/proof.py plan-check <task-id> <số đã có> <số nhỏ> <số user>`.
 
 ## Chế độ Phase A (`/agent-team:app`, trước khi có code)
 Lead chỉ đưa **ý tưởng nguyên văn** của owner. Chưa có diff, không đọc `docs/` (hook chặn), không cần đọc code.

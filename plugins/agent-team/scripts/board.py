@@ -8,6 +8,7 @@ Lead:  team <task> --roles a,b | open <task> <S#> <R#> [--roles a,b] [--goal "..
        (| = bước sau, ∥ = chạy song song. Lead gọi agent → hook tự ▶; agent done → tự ✅)
 Role:  post <task> --role <role> [--reply ID] [--mention a,b] [--body ".." | stdin]
        unblock <task> --role r   (user cho gọi lại agent đã treo quá MAX_RETRY lần)
+       reap <task>   (task đóng: tắt shell nền còn sót của mọi agent trong task)
 Cờ + hỏi (mức hỏi, task.md mục 5b; progress.py --json xuất `flags`, `asks`):
        flag <task> BLOCKED|SECURITY|CONFLICT|DOI_LOAI|PHAI_DUYET [--note "lý do"] [--off]
        ask <task> --q "câu hỏi" --suggest "đề xuất" [--level CAO] [--assumption]   (tự bật cờ ASK / ASSUMPTION)
@@ -95,6 +96,17 @@ class BoardError(Exception):
 def die(msg):
     sys.stderr.write(f"board: {msg}\n")
     sys.exit(1)
+
+
+def docs_dir(root):
+    for name in ("agent-team.local.config", "agent-team.config"):
+        try:
+            m = re.search(r"(?m)^\s*DOCS_ROOT=['\"]?([^'\"#\s]*)", open(os.path.join(root, ".claude", name), encoding="utf-8", errors="ignore").read())
+        except OSError:
+            continue
+        if m and m.group(1).strip("/"):
+            return m.group(1).strip("/")
+    return "docs"
 
 
 def find_root():
@@ -450,7 +462,7 @@ def cmd_status(db, a):
     if steps:
         print("Các bước:")
         print("\n".join("  " + x for x in steps))
-    tp = os.path.join(root, "docs", "agent-tasks", a.task, "TASK.md")
+    tp = os.path.join(root, docs_dir(root), "agent-tasks", a.task, "TASK.md")
     if os.path.isfile(tp):
         print(gate_line(open(tp, encoding="utf-8", errors="ignore").read()))
     files = subprocess.run(["git", "-C", root, "status", "--short"], capture_output=True, text=True).stdout.splitlines()
@@ -464,7 +476,7 @@ def gate_line(text):
 
 
 def cmd_field(db, a):
-    path = os.path.join(find_root(), "docs", "agent-tasks", a.task, "TASK.md")
+    path = os.path.join(find_root(), docs_dir(find_root()), "agent-tasks", a.task, "TASK.md")
     if not os.path.isfile(path):
         die(f"không có {path}")
     text = open(path, encoding="utf-8").read()
@@ -489,7 +501,7 @@ def cmd_summary(db, a):
 
 
 def cmd_export(db, a):
-    out = a.out or os.path.join(find_root(), "docs", "agent-tasks", a.task, "board", "DEBATE.md")
+    out = a.out or os.path.join(find_root(), docs_dir(find_root()), "agent-tasks", a.task, "board", "DEBATE.md")
     lines = [f"# Debate - {a.task}", "", "> Xuất từ board SQLite (`board.py export`). Không sửa tay.", ""]
     for r in db.execute("SELECT * FROM rounds WHERE task=? ORDER BY id", (a.task,)):
         lines += [f"## {r['stage']}-R{r['round']}: {r['goal'] or ''}", ""]
@@ -535,7 +547,7 @@ def html_table(head, rows):
 
 
 def write_overview(root):
-    base = os.path.join(root, "docs", "agent-tasks")
+    base = os.path.join(root, docs_dir(root), "agent-tasks")
     paths = [os.path.join(base, d, "TASK.md") for d in os.listdir(base)]
     paths = sorted((p for p in paths if os.path.isfile(p)), key=os.path.getmtime, reverse=True)
     tasks, packages = [], []
@@ -699,8 +711,8 @@ def ratio(done, total):
 
 def write_project_report(db, root):
     """docs/report/REPORT.md: 1 file cho user đọc mức độ hoàn thiện + logic của app (app, module, task)."""
-    product = os.path.join(root, "docs", "product")
-    base = os.path.join(root, "docs", "agent-tasks")
+    product = os.path.join(root, docs_dir(root), "product")
+    base = os.path.join(root, docs_dir(root), "agent-tasks")
     app = read_text(product, "APP.md")
     modules = [m for m in md_table(md_section(app, "Module")) if m.get("Module")]
     done_modules = [m for m in modules if is_done(m.get("Trạng thái", ""))]
@@ -757,7 +769,7 @@ def write_project_report(db, root):
             L += [f"### Module mới: {os.path.basename(d)} (`{rel}/MODULE.md`)", ""] + embed(read_text(d, "MODULE.md"), 2)
 
     logic = [("Yêu cầu", os.path.join(product, "requirements.md")), ("Luồng nghiệp vụ", os.path.join(product, "flows.md")),
-             ("Quy tắc nghiệp vụ", os.path.join(root, "docs", "business-rules.md"))]
+             ("Quy tắc nghiệp vụ", os.path.join(root, docs_dir(root), "business-rules.md"))]
     for d in extra:
         logic += [(f"Yêu cầu của module {os.path.basename(d)}", os.path.join(d, "requirements.md")),
                   (f"Luồng của module {os.path.basename(d)}", os.path.join(d, "flows.md"))]
@@ -779,7 +791,7 @@ def write_project_report(db, root):
             body = sec.get(num, ("", ""))[1]
             if filled(body):
                 L += [f"**{name}**", "", body, ""]
-    out = os.path.join(root, "docs", "report", "REPORT.md")
+    out = os.path.join(root, docs_dir(root), "report", "REPORT.md")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(L).rstrip() + "\n")
@@ -1121,7 +1133,7 @@ function(){prompt('Copy nội dung sau:',txt);});});});"""
 
 def cmd_report(db, a):
     root = find_root()
-    tdir = os.path.join(root, "docs", "agent-tasks", a.task)
+    tdir = os.path.join(root, docs_dir(root), "agent-tasks", a.task)
     tpath = a.task_md or os.path.join(tdir, "TASK.md")
     ttext = open(tpath, encoding="utf-8").read() if os.path.isfile(tpath) else ""
     sec = task_sections(ttext)
@@ -1213,7 +1225,7 @@ def cmd_report(db, a):
         f.write(render_dashboard(a.task, ttext, sec, team, msgs, whys, logs, rounds, summaries,
                                  collect_assumptions(db, a.task, sec), design, root))
     print(f"Đã tạo báo cáo {out} và {hout}")
-    if os.path.isdir(os.path.join(root, "docs", "agent-tasks")):
+    if os.path.isdir(os.path.join(root, docs_dir(root), "agent-tasks")):
         print(f"Báo cáo tổng quát: {write_overview(root)}")
         print(f"Báo cáo dự án: {write_project_report(db, root)}")
 
@@ -1454,8 +1466,8 @@ def heartbeat(event, data):
     root = find_root()
     if not os.path.isfile(os.path.join(root, ".claude", "agent-team.config")):
         return
-    tasks = [p for p in (os.path.join(root, "docs", "agent-tasks", d, "TASK.md")
-                         for d in (os.listdir(os.path.join(root, "docs", "agent-tasks")) if os.path.isdir(os.path.join(root, "docs", "agent-tasks")) else []))
+    tasks = [p for p in (os.path.join(root, docs_dir(root), "agent-tasks", d, "TASK.md")
+                         for d in (os.listdir(os.path.join(root, docs_dir(root), "agent-tasks")) if os.path.isdir(os.path.join(root, docs_dir(root), "agent-tasks")) else []))
              if os.path.isfile(p)]
     if not tasks:
         return
@@ -1599,6 +1611,12 @@ def begin_agent(db, task, role, root=None):
     return start_step(db, task, role)
 
 
+def cmd_reap(db, a):
+    rows = db.execute("SELECT role, run FROM agent_runs WHERE task=? AND bg IS NOT NULL AND bg != ''", (a.task,)).fetchall()
+    n = sum(kill_bg(db, a.task, r["role"], r["run"]) for r in rows)
+    print(f"Đã tắt {n} tiến trình shell nền của {a.task}")
+
+
 def cmd_unblock(db, a):
     role, run = norm_role(a.role), current_run(db, a.task)
     db.execute("UPDATE agent_runs SET hung=0, retries=0 WHERE task=? AND role=? AND run=?", (a.task, role, run))
@@ -1728,6 +1746,7 @@ def main(argv=None):
     wt = sp.add_parser("wait", help="Lead chờ agent nền: đọc trạng thái mỗi --interval giây")
     wt.add_argument("task"), wt.add_argument("--roles"), wt.add_argument("--hang", type=int, help="phút im lặng coi là treo (mặc định HANG_MINUTES / 10)")
     wt.add_argument("--interval", type=int, default=30), wt.add_argument("--max", type=int, default=540, help="giây tối đa 1 lần chờ (lệnh Bash tối đa 10 phút)")
+    sp.add_parser("reap", help="tắt shell nền còn sót của mọi agent trong task (task đóng)").add_argument("task")
     ub = sp.add_parser("unblock", help="user cho gọi lại agent đã treo quá MAX_RETRY lần")
     ub.add_argument("task"), ub.add_argument("--role", required=True)
     fl = sp.add_parser("flag", help="bật / tắt cờ của task (lý do dừng)")

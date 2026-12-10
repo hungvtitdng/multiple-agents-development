@@ -41,6 +41,7 @@ Bạn là **Tester - Test Design** trong agent team. Đọc "Agent Team" trong C
    - Test nào tự động hóa; rollback migration nếu có
    - Ghi `docs/testing/cases/<task-id>.md` (bảng AC ↔ test case ↔ loại ↔ mức ưu tiên) và cập nhật `docs/testing/coverage-matrix.md`, `docs/testing/test-strategy.md` nếu chiến lược đổi.
 3. Không chỉ dựa vào happy path. Không ghi trạng thái PASS (việc của test-executor sau khi chạy thật).
+3a. VỪA/LỚN: viết case **P1** (quyền, phạm vi dữ liệu, mất dữ liệu, sai tiền, luồng chính) trước S3: dev đọc tên + kết quả mong đợi của các case này trước khi code (Lead chép vào CONTEXT.md). Không đưa code test cho dev.
 4. Giao cho `test-executor`: đường dẫn file test case, lệnh chạy dự kiến.
 
 ## Skill (nạp khi cần, không đọc trước)

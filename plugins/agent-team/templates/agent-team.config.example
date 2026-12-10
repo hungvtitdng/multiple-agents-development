@@ -15,6 +15,10 @@ BASE_BRANCHES=
 # Để trống = 1 repo (chạy như cũ). Các đường dẫn bên dưới tính từ repo chính.
 REPOS=
 
+# Thư mục tài liệu của agent-team (KB, task, product, testing...), tính từ repo chính. Mặc định docs.
+# Đổi khi muốn tách khỏi docs/ có sẵn, vd DOCS_ROOT=kevin-docs. Prompt vẫn ghi `docs/...` = `<DOCS_ROOT>/...`.
+DOCS_ROOT=docs
+
 # Đường dẫn code (guard dùng để khóa: dev chỉ sửa BE/FE của mình, Tester chỉ sửa test)
 BE_PATHS="app lib config db/migrate"
 FE_PATHS="frontend"
@@ -56,6 +60,19 @@ API_RESPONSE=flat
 
 # Mức model: economy | standard | max (mặc định standard). Lead chọn model theo bảng trong run.md mục 2.
 COST_TIER=standard
+
+# Đo bằng máy (proof.py): hook chỉ tin bằng chứng (test, lint, E2E, test đỏ trên nhánh gốc, kết luận review), không tin dòng PASS trong TASK.md.
+# Tắt cả cổng: thêm dòng PROOF_GATE và giá trị 0 (chỉ user ghi, hook chặn Claude ghi). Dự án chưa có TEST_CMD thì phải tắt.
+# Điểm tối thiểu (1-5) của phương án chốt ở `Đáp ứng AC` và `Bảo mật` (bảng điểm mục 5 TASK.md, VỪA/LỚN).
+SCORE_MIN=3
+# owner = phương án chốt (VỪA/LỚN) chờ user ghi `Owner duyệt phương án: APPROVED` trong TASK.md mới sang S3. Để trống = team tự chốt.
+PLAN_APPROVAL=
+# Lệnh in danh sách route, 1 route 1 dòng (vd "docker compose exec -T app php artisan route:list", "bin/rails routes").
+# proof.py scope đếm route khớp `routes=` của dòng Scope để bắt endpoint chưa có test phạm vi dữ liệu (k/N). Trống = task có C- bị chặn ở S6.
+ROUTES_CMD=
+# Mutation testing (tuỳ chọn): cài lỗi giả vào file code task đổi, test phải bắt được. {files} = file code cách nhau dấu phẩy,
+# ngưỡng do công cụ quyết (exit khác 0 = chặn S5). Vd "vendor/bin/infection --min-msi=70 --filter={files}", "npx stryker run --mutate {files}".
+MUTATION_CMD=
 
 # Nơi Lead ghi bài học sau mỗi task (Scout đọc ở task sau). Để trống = bỏ qua.
 LESSONS_PATH=docs/LESSONS.md

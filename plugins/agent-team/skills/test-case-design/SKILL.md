@@ -40,6 +40,9 @@ Task có UI: mỗi màn trong wireframe → case E2E cho **mỗi trạng thái**
 Nguồn: `docs/permission-matrix.md`. Mỗi dòng `P-` mà task đụng → **mỗi ô vai trò 1 case** (ô `❌` phải bị chặn; ô `✅ C-<tên>` thêm case dữ liệu ngoài điều kiện, vd bản ghi người khác). Hành động chưa có dòng `P-` → báo Lead.
 Với mỗi endpoint/hành động mới: khách chưa đăng nhập → 401; user không có quyền → 403; user có quyền nhưng **bản ghi của người khác / tenant khác** → 403/404 (không lộ tồn tại); user đúng → thành công.
 
+Phạm vi lồng nhau (công ty → phòng ban → cá nhân): mỗi ô `✅ C-` thử **hàng xóm gần nhất** (phòng khác cùng công ty) và mỗi cấp cha ngoài ranh giới, mức `request`, qua mọi đường: id, filter của list (trả về không có dữ liệu ngoài phạm vi), field sở hữu trong body, id liên kết (gắn bản ghi ngoài phạm vi), bulk / export / search. Dữ liệu test: ≥ 2 đơn vị ở mỗi cấp. Case chặn → file `deny`, case cho phép → file `allow` (xem `proof.py scope`).
+Ghi trong dòng test case: mã `C-<tên>`, Loại `request`, và `trong phạm vi` / `hàng xóm` / `cấp cha` ở cột Tiền điều kiện. `trace-check` chặn sang S4 khi mỗi `C-` của task chưa có case `request` `trong phạm vi` và `hàng xóm`.
+
 ## Mẫu `docs/testing/cases/<task-id>.md`
 ```
 | ID | AC | Loại (unit/request/E2E/...) | Chiều rộng | Tiền điều kiện + dữ liệu | Bước | Kết quả mong đợi | Ưu tiên | Tự động hoá |

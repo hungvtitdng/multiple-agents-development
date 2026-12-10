@@ -57,6 +57,7 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
    - `scripts/board.py`, `scripts/pool.py` → `.claude/agent-team/` (chmod +x). `pool.py`: điều phối nhiều task song song (worktree). Board chat SQLite, dữ liệu ở `.agent-team/board.db` (đã gitignore).
    - `scripts/gap-check.py` → `.claude/agent-team/gap-check.py` (chmod +x). Kiểm tài liệu sản phẩm `docs/product/` của App Mode.
    - `scripts/trace-check.py` → `.claude/agent-team/trace-check.py` (chmod +x). Kiểm chéo AC ↔ test case ↔ kết quả test của 1 task.
+   - `scripts/proof.py` → `.claude/agent-team/proof.py` (chmod +x). Bằng chứng đo bằng máy (test, lint, E2E, đỏ trên nhánh gốc, kết luận review) cho cổng S5 / S6.
    - `scripts/owner-form.py` → `.claude/agent-team/owner-form.py` (chmod +x, cần `gap-check.py` cùng thư mục). Sinh form `.xlsx` gửi owner và nhập câu trả lời.
    - `CLONE_MODE=schema` (1 container DB + 1 container app): thêm vào compose của app `volumes: ["./:/var/www/main", "./.worktrees:/var/www/.worktrees", "/var/www/main/.worktrees"]` + `ports: ["8800-8899:8800-8899"]` (mở sẵn 100 cổng, không phải restart container): thư mục chính `:8800`, worktree `:8801`, `:8802`... (`E2E_PORT_BASE` mặc định 8801 khi `CLONE_MODE=schema`). Thêm `.worktrees` vào ignore của tool quét thư mục: `tsconfig` `exclude`, ESLint `ignores`, Vite `server.watch.ignored`, PHPUnit / Pint chỉ quét `app/`, `tests/`.
    - **`CLONE_MODE=schema`: bạn (Lead) tự đánh giá dự án rồi điền, không chép bảng mẫu** (mặc định trong config mẫu là Laravel). Bảng dưới chỉ là gợi ý; giá trị thật lấy từ **bằng chứng trong repo**:
@@ -105,6 +106,7 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
    Commit: `.claude/agent-team.config` (config chung của team), `.claude/agent-team/templates/`, `.claude/settings.json`.
    Tạo `.claude/agent-team.local.config` từ `templates/agent-team.local.config.example` (riêng máy này: `DEV_ID`, `MAX_PARALLEL`, `E2E_PORT_BASE`...).
 7. **Khung Knowledge Base `docs/`** trong repo chính (tên thư mục luôn là `docs` viết thường, vì guard so khớp phân biệt hoa thường):
+   - `docs/` ở đây và mọi nơi = `DOCS_ROOT` trong config (mặc định `docs`; repo đã có `docs/` riêng của người khác thì hỏi user có muốn tách sang thư mục khác không, vd `kevin-docs`).
    - Copy `templates/kb/` → `docs/`, **không ghi đè file đã có**. `docs/engineering/constitution.md`: hỏi owner ≤ 10 nguyên tắc không thương lượng (gợi ý từ quy chuẩn Scout quan sát được), điền `C-n`; owner chưa trả lời thì để `TODO`. Thêm `docs/agent-tasks/.gitkeep`.
    - Đã có `Docs/` viết hoa → hỏi user đổi tên thành `docs` (`git mv Docs docs`) trước khi tạo.
    - Project đã có `docs/domain/` từ bản cũ → giữ nguyên (BA vẫn ghi được), không di chuyển.

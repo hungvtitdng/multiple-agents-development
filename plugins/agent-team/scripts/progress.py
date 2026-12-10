@@ -18,6 +18,22 @@ BUILD_GATE = ["Lint/format", "Kết quả test", "Gap còn mở", "E2E"]
 REVIEW_GATE = ["Code review", "Security review", "Cập nhật KB", "Bài học"]
 
 
+def docs_dir(root):
+    for name in ("agent-team.local.config", "agent-team.config"):
+        try:
+            m = re.search(r"(?m)^\s*DOCS_ROOT=['\"]?([^'\"#\s]*)", open(os.path.join(root, ".claude", name), encoding="utf-8", errors="ignore").read())
+        except OSError:
+            continue
+        if m and m.group(1).strip("/"):
+            return m.group(1).strip("/")
+    return "docs"
+
+
+def real(root, rel):
+    d = docs_dir(root)
+    return d + rel[4:] if d != "docs" and (rel == "docs" or rel.startswith("docs/")) and not (rel == d or rel.startswith(d + "/")) else rel
+
+
 def find_root(start):
     d = os.path.abspath(start)
     while True:
@@ -106,10 +122,11 @@ def first_word(text, name):
     return (field(text, name).split() or [""])[0].upper()
 
 
-def module_dir(text):
+def module_dir(root, text):
     """`- Module: docs/product/modules/<tên>` → đường dẫn; `N/A (...)`, trống → ''."""
-    m = re.match(r"(docs/\S+)", field(text, "Module"))
-    return m.group(1).strip("/") if m else ""
+    v = field(text, "Module")
+    m = None if v.upper().startswith("N/A") else re.match(r"(\S+/\S+)", v)
+    return real(root, m.group(1).strip("/")) if m else ""
 
 
 def stage_table(stage):
@@ -139,7 +156,7 @@ def read(path):
 def phase_a_steps(root, text):
     """App / Module Phase A: 10 bước cố định, ✅ theo cổng + file có thật."""
     kind = first_word(text, "Loại")
-    d = os.path.join(root, module_dir(text) if kind == "MODULE" else "docs/product")
+    d = os.path.join(root, module_dir(root, text) if kind == "MODULE" else real(root, "docs/product"))
     gate = read(os.path.join(d, "MODULE.md" if kind == "MODULE" else "APP.md"))
     files = os.listdir(d) if os.path.isdir(d) else []
     ddir = os.path.join(d, "design")
@@ -215,10 +232,10 @@ def as_steps(phase):
 
 def parent_line(root, text):
     """App: x/N module xong · Module: x/N task xong (chỉ khi bảng đã điền)."""
-    if module_dir(text) and first_word(text, "Loại") != "MODULE":
-        rows, name = table_rows(read(os.path.join(root, module_dir(text), "MODULE.md")), "T"), "task"
+    if module_dir(root, text) and first_word(text, "Loại") != "MODULE":
+        rows, name = table_rows(read(os.path.join(root, module_dir(root, text), "MODULE.md")), "T"), "task"
     else:
-        rows, name = table_rows(read(os.path.join(root, "docs", "product", "APP.md")), "M"), "module"
+        rows, name = table_rows(read(os.path.join(root, docs_dir(root), "product", "APP.md")), "M"), "module"
     rows = [r for r in rows if r[1]]
     if not rows:
         return ""
@@ -234,7 +251,7 @@ def state(root):
         return None
     if stage not in STAGES:
         return None
-    tasks = glob.glob(os.path.join(root, "docs", "agent-tasks", "*", "TASK.md"))
+    tasks = glob.glob(os.path.join(root, docs_dir(root), "agent-tasks", "*", "TASK.md"))
     if not tasks:
         return stage, None, "", [], ""
     path = max(tasks, key=os.path.getmtime)
@@ -299,12 +316,12 @@ def box(headers, rows):
 
 def parent_block(root, text, task, cur_step, phase_a=False):
     """Tầng trên: bảng module của app (APP.md) hoặc task của module (MODULE.md). [] khi bảng chưa điền."""
-    if module_dir(text) and first_word(text, "Loại") != "MODULE":
-        src, key, name = read(os.path.join(root, module_dir(text), "MODULE.md")), "T", "task"
+    if module_dir(root, text) and first_word(text, "Loại") != "MODULE":
+        src, key, name = read(os.path.join(root, module_dir(root, text), "MODULE.md")), "T", "task"
     elif phase_a:
         return []  # Phase A của app / module: chưa có danh sách con
     else:
-        src, key, name = read(os.path.join(root, "docs", "product", "APP.md")), "M", "module"
+        src, key, name = read(os.path.join(root, docs_dir(root), "product", "APP.md")), "M", "module"
     rows = [r for r in table_rows(src, key) if r[1]]
     if not rows:
         return []
@@ -503,7 +520,7 @@ def pool_block(root, all_rows=False):
         wait_d = set(pool.plan_fill(pdb, root)[2])
     except Exception:
         pool, pdb, wait_d = None, None, set()
-    app = read(os.path.join(root, "docs", "product", "APP.md"))
+    app = read(os.path.join(root, docs_dir(root), "product", "APP.md"))
     table = [r for r in table_rows(app, "M") if r[1]]
     names = {r[0]: r[1] for r in table}
     app_done = {r[0] for r in table if r[-1].upper().startswith("DONE")}
@@ -660,7 +677,7 @@ def board_rows(root, sql, args):
 
 def done_tasks(root):
     out = []
-    for p in sorted(glob.glob(os.path.join(root, "docs", "agent-tasks", "*", "TASK.md"))):
+    for p in sorted(glob.glob(os.path.join(root, docs_dir(root), "agent-tasks", "*", "TASK.md"))):
         text = read(p)
         if not re.search(r"(?m)^\|\s*Trạng thái\s*\|\s*DONE\b", text):
             continue

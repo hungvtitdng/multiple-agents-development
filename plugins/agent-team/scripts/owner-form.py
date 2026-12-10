@@ -418,6 +418,8 @@ def main():
         sys.stderr.write(__doc__)
         return 2
     root = gc.find_root(args[2] if args[0] == "import" and len(args) > 2 else (args[1] if args[0] in ("build", "json") and len(args) > 1 else os.getcwd()))
+    if root:
+        P = gc.P = gc.real(root, P)
     if not root or not os.path.isdir(os.path.join(root, P)):
         sys.stderr.write(f"owner-form: không thấy .claude/agent-team.config hoặc {P}/\n")
         return 2
