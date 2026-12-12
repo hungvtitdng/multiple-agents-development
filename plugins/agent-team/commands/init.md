@@ -52,7 +52,7 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
    | `ASK_LEVEL` | none / major / all | major: Lead dừng sau debate để hỏi điểm mơ hồ mức CAO · all: hỏi mọi điểm mơ hồ nghiệp vụ (`task.md` mục 5b) | mặc định: để trống (không hỏi, như cũ) |
 4. **Copy vào project**:
    - `scripts/agent-db.sh` → `.claude/agent-team/agent-db.sh` (chmod +x)
-   - `templates/TASK.md`, `POST.md`, `SUMMARY.md`, `CONTEXT.md`, `MOCKS.md` → `.claude/agent-team/templates/`
+   - `templates/TASK.md`, `POST.md`, `SUMMARY.md`, `CONTEXT.md`, `MOCKS.md`, `LOGIC.md`, `PLAN.md` → `.claude/agent-team/templates/`
    - `scripts/kb-check.py` → `.claude/agent-team/kb-check.py` (chmod +x)
    - `scripts/board.py`, `scripts/pool.py` → `.claude/agent-team/` (chmod +x). `pool.py`: điều phối nhiều task song song (worktree). Board chat SQLite, dữ liệu ở `.agent-team/board.db` (đã gitignore).
    - `scripts/gap-check.py` → `.claude/agent-team/gap-check.py` (chmod +x). Kiểm tài liệu sản phẩm `docs/product/` của App Mode.

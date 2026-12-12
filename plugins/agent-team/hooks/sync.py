@@ -14,7 +14,7 @@ STATUS_CMD = 'python3 "$(git rev-parse --path-format=absolute --git-common-dir)/
 NO_1M = "CLAUDE_CODE_DISABLE_1M_CONTEXT"
 OLD_STATUS_CMDS = ("python3 .claude/agent-team/progress.py",)
 SCRIPTS = ("board.py", "progress.py", "pool.py", "proof.py", "gap-check.py", "trace-check.py", "owner-form.py", "kb-check.py", "logic.py", "agent-db.sh", "agent-db-clone.sh")
-TEMPLATES = ("TASK.md", "POST.md", "SUMMARY.md", "CONTEXT.md", "MOCKS.md")
+TEMPLATES = ("TASK.md", "POST.md", "SUMMARY.md", "CONTEXT.md", "MOCKS.md", "LOGIC.md", "PLAN.md")
 
 
 def find_root(d):

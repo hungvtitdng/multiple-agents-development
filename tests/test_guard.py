@@ -1205,6 +1205,7 @@ for desc, cmd, exp in [
     ("fleet: tự tắt test tích hợp bị chặn", "FLEET_IT=0 python3 .claude/agent-team/pool.py merge-check", B),
     ("fleet: giả mã thẻ bị chặn", "env FLEET_TASK_ID=9 python3 x.py", B),
     ("fleet: đọc biến thì được", "echo $FLEET_TASK_ID && python3 .claude/agent-team/pool.py export logic", OK),
+    ("fleet: tự đặt bước của thẻ bị chặn", "FLEET_STEP=coding echo S3 > .agent-team/stage", B),
 ]:
     check(desc, "Bash", {"command": cmd}, None, None, exp)
 
@@ -1223,6 +1224,10 @@ open(os.path.join(gp, ".agent-team", "stage"), "w").write("S2\n")
 os.makedirs(os.path.join(gp, "docs/agent-tasks/T1/board"), exist_ok=True)
 open(os.path.join(gp, "docs/agent-tasks/T1/board/SUMMARY.md"), "w").write("## S2\nxong\n")
 fleet_gate("fleet: không có gì chờ → sang S3", {"FLEET_TASK_ID": "T1"}, OK)
+fleet_gate("fleet: thẻ ở bước brainstorming → không được sang code", {"FLEET_TASK_ID": "T1", "FLEET_STEP": "brainstorming"}, B)
+fleet_gate("fleet: thẻ ở bước plan → không được sang code", {"FLEET_TASK_ID": "T1", "FLEET_STEP": "plan"}, B)
+fleet_gate("fleet: thẻ ở bước coding → sang S3", {"FLEET_TASK_ID": "T1", "FLEET_STEP": "coding"}, OK)
+fleet_gate("không fleet: không có bước → sang S3 (như cũ)", {"FLEET_TASK_ID": "", "FLEET_STEP": ""}, OK)
 bd_run("ask", "T1", "--q", "Hoàn tiền khi huỷ?", "--suggest", "Có", "--assumption", "--level", "CAO")
 fleet_gate("fleet: có giả định mức cao chưa trả lời → không được sang code", {"FLEET_TASK_ID": "T1"}, B)
 fleet_gate("không fleet: giả định chưa trả lời không chặn (như cũ)", {"FLEET_TASK_ID": ""}, OK)

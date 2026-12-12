@@ -755,7 +755,7 @@ def check_proof_verdict(cmd, role):
 
 
 def check_fleet_flag(tool, ti):
-    if tool == "Bash" and re.search(r"\bFLEET_(LOGIC_OK|TASK_ID|PROJECT_DIR|MODULE|IT)\s*=", str(ti.get("command") or "")):
+    if tool == "Bash" and re.search(r"\bFLEET_(LOGIC_OK|TASK_ID|PROJECT_DIR|MODULE|IT|STEP)\s*=", str(ti.get("command") or "")):
         block("biến FLEET_* do tiến trình canh của máy đặt (cờ OK chốt logic do người gắn trên board). Bạn không được tự đặt")
 
 
@@ -1231,6 +1231,8 @@ def check_stage_change(new_stage, cwd):
     if new_stage in ("S3", "S4", "S5", "S6") and fleet_waiting(root, os.path.basename(os.path.dirname(latest))):
         miss.append("đang chờ người trả lời câu hỏi / giả định mức cao hoặc gỡ BLOCKED trên board: không làm tiếp. "
                     "Có code thì commit + push, rồi DỪNG phiên")
+    if new_stage in ("S3", "S4", "S5", "S6") and os.environ.get("FLEET_STEP") in ("brainstorming", "plan"):
+        miss.append(f"thẻ đang ở bước {os.environ['FLEET_STEP']}: chỉ viết tài liệu, push rồi DỪNG phiên. Người chuyển thẻ sang coding mới được code")
     if new_stage == "S3":
         n = open_whys(root, os.path.basename(os.path.dirname(latest)))
         if n:

@@ -1,3 +1,17 @@
+# Release notes - 12/12/2026 (v0.64.0 - thẻ Task chạy theo bước: brainstorming, plan, coding)
+
+## Thay đổi
+- Thẻ Task chạy dưới fleet nhận biến `FLEET_STEP` (`brainstorming` / `plan` / `coding`). Mỗi phiên làm 1 bước, push nhánh rồi dừng. Không có biến: chạy như cũ.
+- `brainstorming`: viết / sửa `docs/agent-tasks/<mã thẻ>/design/logic.md` (mẫu `templates/LOGIC.md`), không PR.
+- `plan`: debate, viết `design/plan.md` (mẫu `templates/PLAN.md`), không PR.
+- `coding`: code theo `plan.md` nếu có, PR như cũ.
+- Hook chặn agent tự đặt `FLEET_STEP` và chặn sang S3 khi bước là `brainstorming` / `plan`.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Dự án đã cài agent-team: chạy lại `/agent-team:init` để chép `LOGIC.md`, `PLAN.md` vào `.claude/agent-team/templates/`.
+- Runner + fleet-me: bản có trường Bước (xem release notes của fleet-me).
+
 # Release notes - 10/12/2026 (v0.63.0 - chứng minh phạm vi dữ liệu bằng máy)
 
 ## Thay đổi
