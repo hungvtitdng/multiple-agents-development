@@ -20,7 +20,16 @@ Cách làm việc, cách gọi agent, board, quyền sửa file, git: theo `task
 1. TASK.md mục 11, dưới bảng review, thêm dòng: `- FIX-<n> (OPEN): <bug, nguyên văn user>`. Mục "Điều kiện chuyển giai đoạn" đặt lại: `- Kết quả test:`, `- Code review:`, `- Security review:` về trống (task có UI: `- E2E:` cũng trống). Các dòng khác giữ nguyên.
 2. `echo S3 > .agent-team/stage`.
 3. Không Scout, không debate, không BA (Architect: chỉ duyệt hướng sửa, mục 3). **Trừ khi** bug là sai / thiếu yêu cầu (AC không nói tới, phương án chốt sai) → xử lý như gap, `task.md` mục 7b.
-4. `board.py plan <task-id> --set "Tìm nguyên nhân FIX-<n> @<dev> | Duyệt hướng sửa @solution-architect | Sửa @<dev> | Test lại @test-executor"`.
+4. **Phân loại fix** (ghi `- FIX-<n> loại: <loại> - <lý do>` vào TASK.md dưới dòng `FIX-<n>`):
+
+| Loại | Khi nào | Làm gì |
+|---|---|---|
+| NHỎ | sửa text, nhãn, bản dịch, màu, khoảng cách, lỗi chính tả; **không đổi** logic, điều kiện, dữ liệu, API, DB, quyền | **Fix nhanh** (mục 4b), bỏ mục 3 và mục 5 |
+| THƯỜNG | bug logic, sai dữ liệu, sai quyền, lỗi chạy | mục 3 → 4 → 5 |
+| SAI YÊU CẦU | AC không nói tới, phương án chốt sai | gap (bước 3 ở trên) rồi mục 3 → 4 → 5 |
+
+   Không chắc là NHỎ → THƯỜNG.
+5. `board.py plan <task-id> --set "Tìm nguyên nhân FIX-<n> @<dev> | Duyệt hướng sửa @solution-architect | Sửa @<dev> | Test lại @test-executor"` (fix NHỎ: `"Sửa FIX-<n> @<dev> | Test lại @test-executor"`).
 
 ## 3. Tìm nguyên nhân trước, sửa sau
 Không sửa khi chưa biết vì sao. Giao **dev của vùng có bug** (BE / FE; cả 2 thì song song) tìm nguyên nhân, **chưa sửa code**, trả về đủ 3 ý:
@@ -52,9 +61,16 @@ Ghi kết luận vào TASK.md dưới dòng `FIX-<n>`. Dev chỉ sửa khi có `
 | S5 | `code-reviewer` + `security` review **chỉ diff của lần fix** (`git diff HEAD` + `git status --short`: lần fix chưa commit tới khi review xong), kiểm cả: đã sửa gốc chưa hay vá triệu chứng, chỗ cùng lỗi đã sửa hết chưa. code-reviewer đối chiếu thêm với hướng sửa architect đã duyệt (ghi trong TASK.md). Không challenger. |
 | S6 | **Xét lại KB cho lần fix** (không dùng lại kết luận của lần làm trước): fix đổi hành vi / API / DB / quyền / luật nghiệp vụ, hoặc nguyên nhân là KB sai / thiếu → chủ KB cập nhật đúng file (`task.md` mục 8), TASK.md mục 12 thêm dòng `FIX-<n>: <file KB đã sửa>`; chỉ sửa code cho đúng KB đang có → mục 12 ghi `FIX-<n>: KHÔNG CẦN - <lý do>`. Dòng `FIX-<n> (OPEN)` thành `FIX-<n> (FIXED)`, **bạn (Lead) viết bài học** (mục 5), `agent-db.sh down`, push lại **cùng branch** bằng `git push --force-with-lease` (commit đã squash về 1). |
 
+## 4b. Fix nhanh (fix NHỎ)
+1. S3: dev sửa đúng chỗ user nêu + chỗ cùng chữ / cùng nhãn tìm được bằng grep trong vùng của task. Không tìm nguyên nhân 3 ý, không Architect duyệt.
+2. S4: chạy test liên quan (dev chạy được nếu quá đơn giản), không viết test mới. Sửa giao diện: chạy lại E2E màn đó, `- E2E: PASS`; không đụng giao diện: `- E2E: N/A`.
+3. S5: `code-reviewer` ∥ `security` review diff của lần fix.
+4. S6: như bảng mục 4, `- Bài học: KHÔNG CÓ`.
+5. Dev hoặc reviewer thấy phải đổi logic / điều kiện / dữ liệu, hoặc Security Critical/High → nâng lên THƯỜNG, sửa dòng `FIX-<n> loại`, quay lại mục 3.
+
 Commit **1 lần** ở S6: `pool.py commit <task-id> all "fix <mô tả ngắn>"` → squash vào commit sẵn có của task (giữ message gốc), branch luôn 1 commit.
 
-## 5. Bài học (bắt buộc, `- Bài học: YES`)
+## 5. Bài học (fix THƯỜNG / SAI YÊU CẦU: bắt buộc, `- Bài học: YES`)
 **Lead viết** vào `LESSONS_PATH` (theo `task.md` mục 11), lấy từ 3 ý của dev + lớp thủng. Bug user tìm ra sau khi team báo xong = lưới của team thủng, luôn có bài học. Mỗi bài đủ 4 dòng:
 - **Lỗi**: chuyện gì xảy ra (1 dòng, nguồn: `<task-id>` FIX-<n>).
 - **Nguyên nhân gốc**: `file:line` + vì sao viết sai.
@@ -64,4 +80,4 @@ Commit **1 lần** ở S6: `pool.py commit <task-id> all "fix <mô tả ngắn>"
 Bài học được dùng lại: Scout chép bài `Active` liên quan vào `CONTEXT.md` của task sau, code-reviewer đối chiếu diff với các bài đó.
 
 ## 6. Báo cáo cho user
-≤ 8 dòng: nguyên nhân gốc, vì sao lọt (lớp nào thủng), đã vá lớp đó thế nào, file đã sửa, chỗ cùng lỗi ngoài vùng task (nếu có), test mới + kết quả, kết quả review, branch đã push. Không tự merge.
+Fix NHỎ, ≤ 4 dòng: đã sửa gì, file, kết quả test + review, branch đã push. Loại khác, ≤ 8 dòng: nguyên nhân gốc, vì sao lọt (lớp nào thủng), đã vá lớp đó thế nào, file đã sửa, chỗ cùng lỗi ngoài vùng task (nếu có), test mới + kết quả, kết quả review, branch đã push. Không tự merge.

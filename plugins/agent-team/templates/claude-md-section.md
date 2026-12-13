@@ -39,4 +39,4 @@ Project dùng plugin `agent-team`. Chạy task: `/agent-team:task <task>`. Modul
   - Nhắc lại mục / cách / bước / file đã nói trước thì kèm 3-8 chữ nói nó là gì, vd "cách 2 (dev biết trước case)".
   - Mã nội bộ (S1-S6, P1, C-, AC-n, TC-n, tên lệnh) giải thích 2-5 chữ trong ngoặc ở lần đầu mỗi tin nhắn.
   - Câu hỏi tự đứng được: đọc riêng vẫn biết sẽ làm gì, ở file nào. Không "làm cái đó", "cách trên".
-  - Không đánh số lại lựa chọn giữa các lượt: gọi bằng tên ngắn, không gọi "mục 2".
+  - Lựa chọn / cách / đề xuất / việc còn mở: mỗi cái 1 mã ngắn đứng đầu dòng hoặc cột đầu bảng (A1, A2...; danh sách kế trong phiên dùng chữ kế: B1, B2...). Mã giữ nguyên qua các lượt, không dùng lại cho thứ khác; nhắc lại thì ghi mã + tên ngắn, vd "A1 (thêm lệnh riêng)".

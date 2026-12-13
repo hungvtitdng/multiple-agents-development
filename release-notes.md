@@ -1,3 +1,15 @@
+# Release notes - 13/12/2026 (v0.65.0 - lệnh brainstorm, plan chạy tay)
+
+## Thay đổi
+- Lệnh mới `/agent-team:brainstorm <mô tả task | task-id> [góp ý]`: viết / sửa `design/logic.md`, không code.
+- Lệnh mới `/agent-team:plan <task-id> [góp ý]`: viết / sửa `design/plan.md`, chưa code.
+- `/agent-team:task <task-id>` với task đã có `plan.md`: code theo plan, không debate lại.
+- `/agent-team:fix` phân loại fix: NHỎ (sửa text, nhãn, màu, không đổi logic) đi đường nhanh, bỏ tìm nguyên nhân 3 ý, Architect duyệt, test mới, bài học; THƯỜNG và SAI YÊU CẦU như cũ.
+- Mẫu CLAUDE.md: lựa chọn / đề xuất phải có mã ngắn (A1, A2...) giữ nguyên qua các lượt.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 12/12/2026 (v0.64.0 - thẻ Task chạy theo bước: brainstorming, plan, coding)
 
 ## Thay đổi
