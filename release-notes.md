@@ -1,3 +1,14 @@
+# Release notes - 14/12/2026 (v0.65.3 - đổi giai đoạn đối chiếu bảng plan)
+
+## Thay đổi
+- `guard.py`: Lead đổi giai đoạn, gate đã đủ thì đối chiếu `plan_steps` của task:
+  - Bước ○/▶ của role có bằng chứng ở gate đó → tự ✅ (S3: architect / BA / test-designer / ui-designer; S5: backend-dev / frontend-dev / test-executor; S6: code-reviewer / security / challenger).
+  - Bước của giai đoạn trước còn ○/▶ → chặn, ghi rõ bước nào. Bỏ qua có chủ đích: `board.py step <task> <n> skip`.
+  - Task chưa có plan, role ngoài danh sách: không đổi.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 14/12/2026 (v0.65.2 - plan không chép quy định chung)
 
 ## Thay đổi

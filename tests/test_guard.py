@@ -1346,5 +1346,34 @@ for desc, tool, ti, role, exp in kdc:
     check(desc, tool, ti, role, kd, exp)
 total += len(kdc)
 
+# ---- reconcile_plan: đổi giai đoạn, gate đủ → tự ✅ bước có bằng chứng, bước giai đoạn trước chưa xong → chặn ----
+import importlib.util as _ilu
+_spec = _ilu.spec_from_file_location("guard_mod", GUARD)
+_g = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_g)
+rp = tempfile.mkdtemp()
+os.makedirs(os.path.join(rp, ".claude")); os.makedirs(os.path.join(rp, ".agent-team"))
+open(os.path.join(rp, ".claude/agent-team.config"), "w").write("")
+_rb = lambda *a: subprocess.run([sys.executable, BOARD_PY, *a], capture_output=True, text=True, cwd=rp,
+                                env={k: v for k, v in os.environ.items() if k != "AGENT_TEAM_BOARD_DB"}).stdout
+_cwd = os.getcwd()
+_rb("plan", "T-R", "--set", "Duyệt @solution-architect | Sửa @backend-dev | Test @test-executor | Review @code-reviewer")
+_rb("step", "T-R", "1", "done")
+m1 = _g.reconcile_plan(rp, "T-R", "S5")
+o1 = _rb("plan", "T-R")
+ok = m1 == [] and "✅ 2. Sửa" in o1 and "✅ 3. Test" in o1 and "○  4. Review" in o1
+fail += not ok; total += 1
+print(f"{'PASS' if ok else 'FAIL'}  sang S5: bước dev + test-executor còn ○ → tự ✅, bước review giữ ○")
+_rb("plan", "T-R", "--set", "Duyệt lại @solution-architect | Test lại @test-executor")
+m2 = _g.reconcile_plan(rp, "T-R", "S5")
+o2 = _rb("plan", "T-R")
+ok = len(m2) == 1 and "@solution-architect" in m2[0] and "○  2. Test lại" in o2
+fail += not ok; total += 1
+print(f"{'PASS' if ok else 'FAIL'}  sang S5: bước architect (giai đoạn trước) chưa xong → chặn, không tự ✅ bước khác")
+_rb("step", "T-R", "1", "skip")
+ok = _g.reconcile_plan(rp, "T-R", "S5") == [] and "✅ 2. Test lại" in _rb("plan", "T-R")
+fail += not ok; total += 1
+print(f"{'PASS' if ok else 'FAIL'}  bước giai đoạn trước đã skip → cho qua")
+os.chdir(_cwd)
+
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

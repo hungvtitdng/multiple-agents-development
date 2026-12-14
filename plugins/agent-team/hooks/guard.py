@@ -1268,8 +1268,46 @@ def check_stage_change(new_stage, cwd):
         miss += mocks_missing(root, os.path.dirname(latest), text)
     miss += load_script("proof").missing(root, os.path.basename(os.path.dirname(latest)), new_stage,
                                          open(latest, encoding="utf-8", errors="ignore").read())
+    if not miss:
+        miss = reconcile_plan(root, os.path.basename(os.path.dirname(latest)), new_stage)
     if miss:
         block(f"chưa đủ điều kiện sang {new_stage}. Thiếu trong {os.path.relpath(latest, root)}: {'; '.join(miss)}")
+
+
+STAGE_ORDER = ("S3", "S4", "S5", "S6")
+PLAN_EVIDENCE = {  # gate của giai đoạn đó đã đủ = bằng chứng các role này đã làm
+    "S3": ("solution-architect", "technical-architect", "business-analyst", "test-designer", "ui-designer"),
+    "S5": ("backend-dev", "frontend-dev", "test-executor"),
+    "S6": ("code-reviewer", "security", "challenger"),
+}
+
+
+def reconcile_plan(root, task, new_stage):
+    """Gate đã đủ: bước ○/▶ của role có bằng chứng → ✅; bước của giai đoạn trước chưa xong → trả về để chặn."""
+    if new_stage not in STAGE_ORDER:
+        return []
+    covered = PLAN_EVIDENCE.get(new_stage, ())
+    earlier = {r for s, rs in PLAN_EVIDENCE.items() if STAGE_ORDER.index(s) < STAGE_ORDER.index(new_stage) for r in rs}
+    try:
+        os.chdir(root)
+        db = load_board().connect()
+    except BaseException:
+        return []
+    rows = db.execute("SELECT n, title, role FROM plan_steps WHERE task=? AND state IN ('todo','doing') ORDER BY n",
+                      (task,)).fetchall()
+    miss = [f"bước {n} \"{t}\" @{r} chưa xong (làm xong, hoặc `board.py step {task} {n} skip` + ghi lý do)"
+            for n, t, r in rows if r in earlier]
+    auto = [(n, t, r) for n, t, r in rows if r in covered]
+    if not miss and auto:
+        now = int(time.time())
+        for n, _, _ in auto:
+            db.execute("UPDATE plan_steps SET state='done', started_at=COALESCE(started_at, ?), ended_at=? WHERE task=? AND n=?",
+                       (now, now, task, n))
+        db.commit()
+        sys.stderr.write("[agent-team guard] tự ✅ theo gate " + new_stage + ": "
+                         + ", ".join(f"bước {n} @{r}" for n, _, r in auto) + "\n")
+    db.close()
+    return miss
 
 
 def latest_task(root):
