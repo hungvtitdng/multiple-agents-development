@@ -12,6 +12,6 @@ Cách làm việc, cách gọi agent, quyền sửa file, git: theo `task.md` (p
 2. **Viết / sửa `logic.md`.** Làm đúng bước `brainstorming` ở `task.md` mục 0 bước 9 ("Bước của thẻ"), khác 2 chỗ:
    - Góp ý của người = phần sau task-id trong `$ARGUMENTS` và mọi tin nhắn user gõ trong phiên (thay cho khối `Comment trên thẻ:`).
    - Mốc `Đã xử lý đến comment` ghi ngày giờ lượt góp ý vừa xử lý.
-3. **Không code, không debate, không `echo S3`, không `$B ask`.** Câu cần client trả lời ghi vào mục 7 của `logic.md`.
+3. **Không code, không đọc code, không Scout, không debate, không `echo S3`, không `$B ask`.** Câu cần client trả lời ghi vào mục 7 của `logic.md`.
 4. `pool.py commit <task-id> all "<mô tả>"` + push nhánh (không PR).
 5. Báo user: đường dẫn `logic.md`, mục "Thay đổi lần này", các câu ở mục 7. Rồi chờ: user góp ý → quay lại bước 2; user chốt → dừng, nhắc lệnh kế `/agent-team:plan <task-id>`.

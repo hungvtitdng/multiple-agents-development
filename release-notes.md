@@ -1,3 +1,17 @@
+# Release notes - 14/12/2026 (v0.65.1 - brainstorming không đọc code, logic / plan viết ngắn)
+
+## Thay đổi
+- Bước `brainstorming` và `/agent-team:brainstorm`: không gọi Scout, không đọc code. Nguồn là yêu cầu gốc + KB (`docs/`); KB không ghi thì hỏi ở mục 7 của `logic.md`.
+- `logic.md`: chỉ logic của task, không từ kỹ thuật; giới hạn kỹ thuật viết thành hậu quả với người dùng.
+- Bước `plan` giữ nguyên (Scout đọc code ở bước này).
+- `logic.md`, `plan.md`: thêm `Luật viết` (mỗi dòng 1 ý, ≤ 15 chữ); Lead đọc lại và cắt gọn trước khi commit.
+- PR chạy dưới fleet: mô tả theo mẫu `templates/PR.md` (Author, Vấn đề, Đã làm, Team tự quyết cần xác minh, Bằng chứng). `Author` lấy từ dòng `Người phụ trách:` của yêu cầu gốc.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Dự án đã init: chép `templates/LOGIC.md`, `templates/PLAN.md` của plugin đè lên `.claude/agent-team/templates/` (sync không tự ghi đè mẫu).
+- Dự án đã init: chép `templates/PR.md` của plugin vào `.claude/agent-team/templates/`.
+
 # Release notes - 13/12/2026 (v0.65.0 - lệnh brainstorm, plan chạy tay)
 
 ## Thay đổi

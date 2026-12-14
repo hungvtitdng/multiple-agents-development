@@ -1,6 +1,7 @@
 # Plan - <mã thẻ>: <tên việc>
 
 > Máy viết cho dev đọc. Chỉ ghi quyết định dev không tự đoán được. Mỗi dòng 1 quyết định. Không viết thân hàm. Không chép lại `logic.md`: dẫn số mục. Gọi theo số: "plan 2.3", "plan B-2".
+> Luật viết: mỗi dòng / ô 1 việc hoặc 1 quy tắc, ≤ 15 chữ (không tính tên hàm, đường dẫn, lệnh). Viết việc phải làm, không kể diễn biến. Bỏ số liệu không làm đổi hành động, bỏ hậu quả hiển nhiên. Lý do chỉ ghi khi thiếu nó người đọc làm khác đi, ≤ 1 vế. Giữ đủ: con số, trạng thái, quyền, tên nhánh / lệnh phải chạy, mọi trường hợp đặc biệt. Cắt chữ, không cắt quy tắc.
 
 ## 1. Mục tiêu
 - <1 câu: làm xong thì có gì>
