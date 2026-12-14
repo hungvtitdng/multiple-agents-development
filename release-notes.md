@@ -1,3 +1,13 @@
+# Release notes - 14/12/2026 (v0.65.2 - plan không chép quy định chung)
+
+## Thay đổi
+- `plan.md`: không viết lại quy định chung của dự án (quy chuẩn code, comment, lệnh test / lint, container, commit). Chỉ ghi tên file phải theo ở dòng `Theo` mục 1; ngoại lệ của task mới viết ra.
+- `plan.md`: dòng `Kiểm` của mỗi bước chỉ ghi tên test + giá trị mong đợi; lệnh chạy chỉ ghi khi khác lệnh test chung.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Dự án đã init: chép `templates/PLAN.md` của plugin đè lên `.claude/agent-team/templates/`.
+
 # Release notes - 14/12/2026 (v0.65.1 - brainstorming không đọc code, logic / plan viết ngắn)
 
 ## Thay đổi
