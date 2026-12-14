@@ -46,15 +46,28 @@ def text(path):
 hang = int(cfg("HANG_MINUTES", "10")) * 60
 
 
+def current_task(base, stage):
+    # task đang chạy: file .agent-team/task, không có thì TASK.md mới nhất (chỉ khi còn stage)
+    task = text(os.path.join(base, ".agent-team", "task"))
+    if task:
+        return (task,)
+    docs = cfg("DOCS_ROOT", "docs").strip("/") or "docs"
+    mds = glob.glob(os.path.join(base, docs, "agent-tasks", "*", "TASK.md")) if stage else []
+    return (os.path.basename(os.path.dirname(max(mds, key=os.path.getmtime))),) if mds else None
+
+
 def board(base):
     out = {"stage": text(os.path.join(base, ".agent-team", "stage")).upper(), "task": "", "steps": [], "runs": [],
            "debate": {"run": "", "posts": 0, "whys": 0, "votes": 0}}
+    cur = current_task(base, out["stage"])
+    out["task"] = cur[0] if cur else ""
     path = os.path.join(base, ".agent-team", "board.db")
     if not os.path.isfile(path):
         return out
     try:
         db = sqlite3.connect("file:" + path + "?mode=ro", uri=True, timeout=2)
-        row = db.execute("SELECT task FROM plan_steps ORDER BY rowid DESC LIMIT 1").fetchone() or \
+        row = cur or \
+            db.execute("SELECT task FROM plan_steps ORDER BY rowid DESC LIMIT 1").fetchone() or \
             db.execute("SELECT task FROM agent_runs ORDER BY last_seen DESC LIMIT 1").fetchone()
         if not row:
             return out

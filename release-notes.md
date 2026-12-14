@@ -1,3 +1,14 @@
+# Release notes - 14/12/2026 (v0.65.4 - panel hiện đúng task đang chạy)
+
+## Thay đổi
+- `task.md` bước 2: thư mục chính đang có task khác (còn `.agent-team/stage`) → Lead chạy `pool.py side <task-id>`, bảo user mở terminal mới trong worktree rồi dừng. Không rõ task kia xong chưa → hỏi user.
+- `task.md` bước 3: ghi thêm `.agent-team/task` (id task đang chạy). S6: `rm -f .agent-team/stage .agent-team/task`.
+- `panel.tsx`: chọn task theo `.agent-team/task` → `TASK.md` mới nhất (khi còn stage) → `plan_steps` / `agent_runs` như cũ. Hết cảnh hiện tên task cũ ghép stage task mới.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Task đang chạy dở (tạo trước bản này): `echo <task-id> > .agent-team/task` để panel hiện đúng ngay.
+
 # Release notes - 14/12/2026 (v0.65.3 - đổi giai đoạn đối chiếu bảng plan)
 
 ## Thay đổi
