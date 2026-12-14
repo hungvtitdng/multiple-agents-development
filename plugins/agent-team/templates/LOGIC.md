@@ -1,6 +1,7 @@
 # Logic - <mã thẻ>: <tên việc>
 
-> Máy viết cho client đọc. Chỉ nghiệp vụ: không code, không tên file, không mã nội bộ. Mỗi dòng 1 ý. Client comment trên thẻ → máy sửa file này, không trả lời bằng comment.
+> Máy viết cho client đọc. Chỉ logic của task: không code, không tên file, không từ kỹ thuật, không mã nội bộ. Giới hạn kỹ thuật viết thành hậu quả với người dùng (thời gian, chi phí, giới hạn). Mỗi dòng 1 ý. Client comment trên thẻ → máy sửa file này, không trả lời bằng comment.
+> Luật viết: mỗi dòng / ô 1 việc hoặc 1 quy tắc, ≤ 15 chữ (không tính tên hàm, đường dẫn, lệnh). Viết việc phải làm, không kể diễn biến. Bỏ số liệu không làm đổi hành động, bỏ hậu quả hiển nhiên. Lý do chỉ ghi khi thiếu nó người đọc làm khác đi, ≤ 1 vế. Giữ đủ: con số, trạng thái, quyền, tên nhánh / lệnh phải chạy, mọi trường hợp đặc biệt. Cắt chữ, không cắt quy tắc.
 
 ## Thay đổi lần này
 > Ghi đè mỗi lượt, chỉ ghi thay đổi của lượt này. Lần đầu: `Bản đầu tiên`.
@@ -20,7 +21,7 @@
 - Không làm:
 
 ## 2. Hiện tại đang chạy thế nào
-> Đọc từ KB + code, viết lại bằng lời nghiệp vụ. Việc mới: người dùng đang làm việc này bằng cách nào (làm tay, Excel, chưa làm) + phần có sẵn mà việc mới nối vào.
+> Đọc từ KB (không đọc code), viết lại bằng lời nghiệp vụ. KB không ghi → hỏi ở mục 7. Việc mới: người dùng đang làm việc này bằng cách nào (làm tay, Excel, chưa làm) + phần có sẵn mà việc mới nối vào.
 
 -
 

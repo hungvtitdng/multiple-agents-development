@@ -69,6 +69,8 @@ Viết lại hệ thống cũ ───────────▶ C
 │   │   ├── tasks.md     ← /agent-team:tasks - chạy nhiều task độc lập, mỗi task 1 phiên nền
 │   │   ├── ask.md       ← /agent-team:ask    - hỏi về logic dự án, có dẫn nguồn
 │   │   ├── kb.md        ← /agent-team:kb     - dựng/làm đầy KB từ code (nhiều Scout, kiểm bằng kb-check)
+│   │   ├── brainstorm.md ← /agent-team:brainstorm - viết logic.md (nghiệp vụ, không code) của 1 task cho client góp ý
+│   │   ├── plan.md      ← /agent-team:plan  - viết plan.md cho dev từ logic.md đã chốt, chưa code
 │   │   ├── logic.md     ← /agent-team:logic  - viết lại logic sản phẩm thành 1 file HTML cho client duyệt Đúng / Sai
 │   │   ├── audit.md     ← /agent-team:audit  - audit dự án cũ: cấu trúc, code, bảo mật, KB, skill → duyệt → sửa, lỗi code vào Backlog
 │   │   └── init.md      ← /agent-team:init   - cài cho 1 project, dựng KB

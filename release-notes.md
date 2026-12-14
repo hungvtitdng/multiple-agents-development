@@ -1,3 +1,39 @@
+# Release notes - 14/12/2026 (v0.65.2 - plan không chép quy định chung)
+
+## Thay đổi
+- `plan.md`: không viết lại quy định chung của dự án (quy chuẩn code, comment, lệnh test / lint, container, commit). Chỉ ghi tên file phải theo ở dòng `Theo` mục 1; ngoại lệ của task mới viết ra.
+- `plan.md`: dòng `Kiểm` của mỗi bước chỉ ghi tên test + giá trị mong đợi; lệnh chạy chỉ ghi khi khác lệnh test chung.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Dự án đã init: chép `templates/PLAN.md` của plugin đè lên `.claude/agent-team/templates/`.
+
+# Release notes - 14/12/2026 (v0.65.1 - brainstorming không đọc code, logic / plan viết ngắn)
+
+## Thay đổi
+- Bước `brainstorming` và `/agent-team:brainstorm`: không gọi Scout, không đọc code. Nguồn là yêu cầu gốc + KB (`docs/`); KB không ghi thì hỏi ở mục 7 của `logic.md`.
+- `logic.md`: chỉ logic của task, không từ kỹ thuật; giới hạn kỹ thuật viết thành hậu quả với người dùng.
+- Bước `plan` giữ nguyên (Scout đọc code ở bước này).
+- `logic.md`, `plan.md`: thêm `Luật viết` (mỗi dòng 1 ý, ≤ 15 chữ); Lead đọc lại và cắt gọn trước khi commit.
+- PR chạy dưới fleet: mô tả theo mẫu `templates/PR.md` (Author, Vấn đề, Đã làm, Team tự quyết cần xác minh, Bằng chứng). `Author` lấy từ dòng `Người phụ trách:` của yêu cầu gốc.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Dự án đã init: chép `templates/LOGIC.md`, `templates/PLAN.md` của plugin đè lên `.claude/agent-team/templates/` (sync không tự ghi đè mẫu).
+- Dự án đã init: chép `templates/PR.md` của plugin vào `.claude/agent-team/templates/`.
+
+# Release notes - 13/12/2026 (v0.65.0 - lệnh brainstorm, plan chạy tay)
+
+## Thay đổi
+- Lệnh mới `/agent-team:brainstorm <mô tả task | task-id> [góp ý]`: viết / sửa `design/logic.md`, không code.
+- Lệnh mới `/agent-team:plan <task-id> [góp ý]`: viết / sửa `design/plan.md`, chưa code.
+- `/agent-team:task <task-id>` với task đã có `plan.md`: code theo plan, không debate lại.
+- `/agent-team:fix` phân loại fix: NHỎ (sửa text, nhãn, màu, không đổi logic) đi đường nhanh, bỏ tìm nguyên nhân 3 ý, Architect duyệt, test mới, bài học; THƯỜNG và SAI YÊU CẦU như cũ.
+- Mẫu CLAUDE.md: lựa chọn / đề xuất phải có mã ngắn (A1, A2...) giữ nguyên qua các lượt.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+
 # Release notes - 12/12/2026 (v0.64.0 - thẻ Task chạy theo bước: brainstorming, plan, coding)
 
 ## Thay đổi
