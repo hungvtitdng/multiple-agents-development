@@ -16,6 +16,7 @@
 - Tiêu chí nghiệm thu: TODO (chỉ cần cho NHỎ, vd AC ngắn do Lead viết)
 - Phương án chốt: TODO (tên cột ở bảng điểm mục 5 + mô tả, vd `B - thêm bảng refunds`; VỪA/LỚN)
 - File sẽ đổi: TODO (VỪA/LỚN: file / thư mục / glob code phương án sẽ sửa, vd `app/models/refund.rb, app/services/refunds/*`; hook so với diff)
+- Giả định: TODO (số dòng ở bảng mục 2 / KHÔNG CÓ; hook so với bảng, WHY chốt bằng giả định và số điểm phải đoán của challenger)
 - Đọc lại yêu cầu: TODO (VỪA/LỚN: OK = user đã xác nhận mục 0b / FLEET = chạy dưới fleet, không chờ user)
 - Owner duyệt phương án: TODO (chỉ khi PLAN_APPROVAL=owner: user tự ghi APPROVED)
 - Gói hệ thống: TODO (KHÔNG / <gói> + lý do: sửa Dockerfile + rebuild TRƯỚC khi code, xem task.md "Gói hệ thống")

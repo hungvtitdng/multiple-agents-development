@@ -639,9 +639,18 @@ def collect_assumptions(db, task, sec):
     return sorted([i for i in items if i["point"]], key=rank)
 
 
-def assumption_block(items):
+def no_assumption_text(root, task, ttext):
+    said = "Team khai không có giả định" if cond_value(ttext, "Giả định").upper().startswith("KHÔNG CÓ") else "Team không ghi giả định nào"
+    try:
+        with open(os.path.join(root, ".agent-team", "proof", f"{task}.json"), encoding="utf-8") as f:
+            return f"{said}, Challenger tìm thấy {json.load(f)['plan-check']['minor']} điểm phải đoán."
+    except (OSError, ValueError, KeyError):
+        return f"{said}."
+
+
+def assumption_block(items, none_text):
     if not items:
-        return ["> [!NOTE]", "> Không có giả định: mọi điểm chưa rõ đã được xác nhận hoặc có trong yêu cầu.", ""]
+        return ["> [!NOTE]", f"> {none_text}", ""]
     L = ["> [!CAUTION]",
          f"> **🔴 {len(items)} giả định cần client xác nhận.** Khi yêu cầu chưa rõ, team đã tự chọn cách hiểu dưới đây để không dừng việc. "
          "Vui lòng đánh dấu **Đúng / Sai** từng dòng; sai thì ghi cách đúng, team sẽ sửa.", "",
@@ -757,7 +766,7 @@ def write_project_report(db, root):
             L.append(f"| {task} | {cell(i['point'], 200)} | {cell(i['choice'], 160)} | {cell(i['why'], 200)} | {cell(i['alt'], 160)} | "
                      f"{cell(i['impact'], 200)} | {cell(i['level'], 40)} | {cell(i['client'], 80)} |")
     else:
-        L += ["Không có giả định nào."]
+        L += ["Team không ghi giả định nào."]
     L += [""]
 
     if app or extra:
@@ -944,7 +953,7 @@ def render_dashboard(task, ttext, sec, team, msgs, whys, logs, rounds, summaries
                      f'<td data-l="Client xác nhận">{vote}</td></tr>')
         H.append('</tbody></table></div><div class="copyrow"><button class="copybtn">Copy câu trả lời</button><span class="copied"></span></div></section>')
     else:
-        H.append('<section class="okbox">Không có giả định: mọi điểm chưa rõ đã được xác nhận.</section>')
+        H.append(f'<section class="okbox">{esc(no_assumption_text(root, task, ttext))}</section>')
 
     # thiết kế: sơ đồ (SVG vẽ sẵn) + mockup, client xác nhận
     design = design or {"diagrams": [], "mockups": []}
@@ -1145,7 +1154,7 @@ def cmd_report(db, a):
     L = [f"# Báo cáo task `{a.task}`", "",
          f"> Tạo bằng `board.py report` lúc {time.strftime('%Y-%m-%d %H:%M')}. Nguồn: board SQLite + `TASK.md`. Không sửa tay, chạy lại lệnh để cập nhật.", ""]
 
-    L += ["## Giả định cần client xác nhận", ""] + assumption_block(collect_assumptions(db, a.task, sec))
+    L += ["## Giả định cần client xác nhận", ""] + assumption_block(collect_assumptions(db, a.task, sec), no_assumption_text(root, a.task, ttext))
     design = load_design(tdir)
     if design["diagrams"] or design["mockups"]:
         L += ["## Thiết kế: workflow và màn hình (client xác nhận)", ""]

@@ -342,14 +342,14 @@ Không tự xóa thay đổi chưa commit, reset làm mất công việc, checko
 
 ### 7.3 Commit
 - Mỗi task commit vào branch riêng của nó.
-- **Commit message chỉ một dòng tiêu đề.** Quy ước plugin: `<task-id> <English description>` (commit riêng của 1 role: `[<role>] <task-id>: ...`). Không body.
+- **Commit message chỉ một dòng tiêu đề.** Quy ước plugin: `<task-id> <English title>`, mỗi task đúng 1 commit (`pool.py commit` tự gộp). Không body.
 - Không trailer: `Signed-off-by`, `Co-authored-by`, `Reviewed-by`, `Generated-by`. Không tự thêm chữ ký của agent/AI.
 - Không empty commit. Không `git add .` máy móc khi worktree có thể chứa thay đổi ngoài phạm vi.
 - Trước commit: xem diff, kiểm file đổi, xác nhận thuộc đúng task, chạy test phù hợp, stage đúng file.
 - **[+B]** Guard chặn commit có body hoặc trailer, sai format.
 
 ### 7.4 Push, merge, lịch sử
-Không force push, không rewrite lịch sử, không tự merge vào main/master/develop, không tạo PR, không xóa branch/worktree khi chưa kiểm tra hoặc khi đang dùng/còn thay đổi chưa xử lý. Push dạng `git push -u origin task/<task-id>`. Hoàn thành task không đồng nghĩa được merge hoặc xóa branch.
+Force push chỉ bằng `--force-with-lease` lên branch task đang đứng, không tự merge vào main/master/develop, không tạo PR, không xóa branch/worktree khi chưa kiểm tra hoặc khi đang dùng/còn thay đổi chưa xử lý. Push dạng `git push -u origin task/<task-id>`. Hoàn thành task không đồng nghĩa được merge hoặc xóa branch.
 
 **[+B]** Hook chặn push nếu diff có secret, `.env`, key, dump DB.
 
@@ -668,7 +668,7 @@ Thiếu điều kiện bắt buộc → ghi rõ phần thiếu, không đánh d�
 | Khoá ghi theo thư mục KB (mục 9.4) | Hook, mở rộng từ `docs/domain/` |
 | Điểm chấm kín | Tự nhiên (subagent trả về Lead) |
 | **[+F]** Board: post bằng tên mình, chỉ Lead open/close/summary/export, challenger không dùng | Hook, thêm mới |
-| Chặn commit có body/trailer, sai format `task-id mô tả` / `[role] task-id:` | Hook, thêm mới |
+| Chặn commit có body/trailer, sai format `<task-id> <title>`; push / PR khi task có từ 2 commit | Hook |
 | Chặn push main/master/develop, force push, secret/.env/dump | Hook, đã có |
 | Migration và test DB chỉ qua `agent-db-clone.sh` | Hook, đã có |
 | Gate chuyển stage (AC xong, test pass, lint/format pass, KB cập nhật) | Thêm mới |

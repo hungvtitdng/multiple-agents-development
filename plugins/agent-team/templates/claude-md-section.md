@@ -15,9 +15,9 @@ Project dùng plugin `agent-team`. Chạy task: `/agent-team:task <task>`. Modul
 - Thiết kế mỗi task: `docs/agent-tasks/<task-id>/design/`: `workflow.md`, `state.md` (BA), `sequence.md` (Architect), `mockup-<màn>.html` (ui-designer, **mockup design full theo design system, đủ chức năng + trạng thái**). FE code đủ chức năng của wireframe nhưng dùng màu, font, component của dự án.
 
 ### Quy chuẩn chung (mọi agent)
-- Mỗi task 1 branch `task/<task-id>`. Tự commit + push. Không push/merge vào main/develop, không force push, không rewrite lịch sử.
+- Mỗi task 1 branch `task/<task-id>`. Tự commit + push. Không push/merge vào main/develop, force push chỉ bằng `git push --force-with-lease origin <branch task đang đứng>` (không bao giờ lên main / master / develop / staging / production hay branch khác).
 - Branch, commit, tag, PR: **viết bằng tiếng Anh** (guard chặn tiếng Việt có dấu).
-- Commit **một dòng** `<task-id> <English description>` (commit riêng của 1 role: `[role] <task-id>: <English description>`). Không body, không Co-authored-by/Signed-off-by (guard chặn).
+- Mỗi task đúng **1 commit, một dòng** `<task-id> <English title>` (`pool.py commit` tự gộp, guard chặn push / PR khi có từ 2 commit). Không body, không Co-authored-by/Signed-off-by (guard chặn).
 - Không commit `.env*`, key, credentials, dump DB. `.env*` được xem / sửa: chỉ đụng dòng cần thiết, không in giá trị KEY ra chat / board / log.
 - Không sửa code cũ khi không cần thiết, không refactor ngoài phạm vi. Comment ngắn, chỉ khi cần.
 - Theo đúng stack, convention và `docs/engineering/`. Chạy lint/format (`LINT_CMD`, `FORMAT_CMD`) trước khi commit.

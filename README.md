@@ -312,10 +312,11 @@ docs/
 | Áp dụng | Chặn |
 |---|---|
 | Mọi agent | Đọc/sửa `.env*`, `*.key`, `*.pem`, dump DB. `printenv`, `docker inspect`, `docker compose config` |
-| Mọi agent | Push vào main/master/develop, force push, xoá branch, `reset --hard`, `clean -f`. Push khi diff có secret |
+| Mọi agent | Push vào main/master/develop/staging/production, force push (chỉ cho `--force-with-lease` lên đúng branch task đang đứng), xoá branch, `reset --hard`, `clean -f`. Push khi diff có secret |
 | Mọi agent | `db:migrate`, `db:drop`... không qua `agent-db-clone.sh` |
 | Project có agent-team | Branch, commit, tag, tiêu đề / nội dung PR có tiếng Việt có dấu |
-| Project có agent-team | Commit không đúng một dòng `<task-id> <English description>` (commit riêng của 1 role: `[role] <task-id>: <English description>`), có body/trailer (`Co-authored-by`, `Signed-off-by`), `--signoff` |
+| Project có agent-team | Commit không đúng một dòng `<task-id> <English title>`, có body/trailer (`Co-authored-by`, `Signed-off-by`), `--signoff` |
+| Project có agent-team | Push / `gh pr create` khi 1 task có từ 2 commit, có commit sai format hoặc commit merge (`pool.py commit <task-id> all "<title>"` tự gộp). Branch phiên app / module: mỗi task con 1 commit, commit điều phối của Lead được giữ |
 | BA, Architect, TA, Test Design, Code Reviewer, Security, Scout | Sửa code; Bash ngoài danh sách đọc/test/lint; redirect, `tee`, `sed -i`, `--fix`. Chỉ ghi KB của mình |
 | backend-dev, frontend-dev, test-executor | Sửa file ngoài vùng của mình (`BE_PATHS`/`FE_PATHS`/`TEST_PATHS`, kèm `*_spec.*`, `*.test.*`, `__tests__/`) |
 | Mọi role (trừ Lead) | Ghi `docs/agent-tasks/` (TASK, board) trừ Scout ghi `CONTEXT.md`; ghi KB của role khác (xem bảng chủ ghi trong `docs/README.md`) |
@@ -328,7 +329,7 @@ docs/
 
 | Sang | Cần trong TASK.md |
 |---|---|
-| S3 | `Loại`; NHỎ: `Tiêu chí nghiệm thu`; VỪA/LỚN: `Phương án chốt` + `Security duyệt solution: APPROVED` + `Workflow`, `UI mockup` (file có thật); không còn WHY chưa thống nhất |
+| S3 | `Loại`; `Giả định` (số dòng khớp bảng mục 2, hoặc `KHÔNG CÓ`); NHỎ: `Tiêu chí nghiệm thu`; VỪA/LỚN: `Phương án chốt` + `Security duyệt solution: APPROVED` + `Workflow`, `UI mockup` (file có thật); không còn WHY chưa thống nhất |
 | S3 (APP) | `Phương án chốt` + `Security duyệt solution`; hook **chạy** `gap-check.py --gate --spec-check`: tài liệu app đủ, owner đã duyệt, SPEC.md khớp |
 | S3 (module, có `docs/product/APP.md`) | Như VỪA/LỚN + `APP.md` có `Owner duyệt: APPROVED` |
 | S5 | `Kết quả test: PASS`, `Lint/format: PASS` hoặc `N/A`, `Gap còn mở: 0`, `E2E: PASS` hoặc `N/A`. Có wireframe (`UI mockup: YES`) thì phải PASS; PASS thì hook kiểm có ảnh `docs/testing/evidence/<task-id>/*-<rộng>.png` cho **mọi** chiều rộng trong `VIEWPORTS` |

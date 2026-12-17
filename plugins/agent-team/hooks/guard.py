@@ -50,7 +50,7 @@ PRODUCT_APP = "docs/product/APP.md"
 GAP_CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "gap-check.py")
 TRACE_CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "trace-check.py")
 VI_RE = re.compile(r"[\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u01b0\u0300-\u0323\u1ea0-\u1ef9]")
-COMMIT_MSG_RE = re.compile(r"^(\[[a-z][a-z-]*\] [\w.-]+:|[\w.-]*\d[\w.-]*) \S.*$")
+COMMIT_MSG_RE = re.compile(r"^[\w.-]*\d[\w.-]* \S.*$")
 TRAILER_RE = re.compile(r"(?i)signed-off-by|co-authored-by|reviewed-by|generated-by|generated with")
 STAGE_WRITE_RE = re.compile(r">+\s*['\"]?\S*\.agent-team/stage")
 STAGE_VALUE_RE = re.compile(r"(?:echo|printf)\s+(?:-\w+\s+)*['\"]?(S[1-6])\b")
@@ -314,6 +314,8 @@ def check_pr(cmd, cwd):
             cur = os.path.join(cur, os.path.expanduser(tk[1]))
         if first_cmd(tk) != "gh" or "pr" not in tk or not {"create", "edit", "new"} & set(tk):
             continue
+        if "edit" not in tk:
+            check_one_commit(find_root(cur) or find_root(cwd), cur, "gh pr create")
         args = [x for t in tk for x in (t.split("=", 1) if re.match(r"--(title|body|body-file)=", t) else [t])]
         for k, v in zip(args, args[1:]):
             if k in ("-t", "--title"):
@@ -328,7 +330,7 @@ def check_pr(cmd, cwd):
 
 
 def check_commit_msg(args):
-    """Project có agent-team: commit đúng 1 dòng `task-id mô tả` hoặc `[role] task-id: mô tả`, không trailer/chữ ký."""
+    """Project có agent-team: commit đúng 1 dòng `<task-id> <title>`, không trailer/chữ ký."""
     msgs, i = [], 0
     while i < len(args):
         a = args[i]
@@ -348,11 +350,19 @@ def check_commit_msg(args):
             msgs.append(a[2:])
         i += 1
     if len(msgs) != 1:
-        block("commit cần đúng 1 `-m \"<task-id> <English description>\"` (một dòng, không body)")
+        block("commit cần đúng 1 `-m \"<task-id> <English title>\"` (một dòng, không body)")
     m = msgs[0]
     if "\n" in m or TRAILER_RE.search(m) or not COMMIT_MSG_RE.match(m):
-        block("commit message phải một dòng `<task-id> <English description>` (hoặc `[role] <task-id>: <English description>`), không body, không Co-authored-by/Signed-off-by")
+        block("commit message phải một dòng `<task-id> <English title>` (không `[role]`), không body, không Co-authored-by/Signed-off-by")
     check_english(m, "commit message")
+
+
+def check_one_commit(root, repo, what):
+    """Mỗi task đúng 1 commit `<task-id> <title>` trước khi push / mở PR (dễ revert)."""
+    bad = load_script("pool").commit_issues(root, repo)
+    if bad:
+        block(f"{what}: mỗi task chỉ 1 commit `<task-id> <title>`. Đang có: {'; '.join(bad[:5])}. Chạy riêng "
+              "`python3 .claude/agent-team/pool.py commit <task-id> all \"<English title>\"` để gộp, rồi push (đã push trước đó: `--force-with-lease`)")
 
 
 LEAD_GIT = {"commit", "push", "merge", "rebase", "cherry-pick", "revert", "am", "pull", "tag", "worktree"}
@@ -362,6 +372,9 @@ def check_force_lease(cwd, hook_cwd, branch, args):
     refs = [x for x in args if not x.startswith("-")][1:]
     if any(x.split(":")[-1].replace("refs/heads/", "") not in (branch, "HEAD") for x in refs):
         block("--force-with-lease chỉ cho branch đang đứng")
+    code, dest = git(cwd, "rev-parse", "--abbrev-ref", "@{push}")
+    if not refs and code == 0 and dest.split("/", 1)[-1] != branch:
+        block(f"--force-with-lease đang trỏ tới '{dest}', không phải branch task: ghi rõ `git push --force-with-lease origin {branch}`")
     root = find_root(cwd) or find_root(hook_cwd)
     bases = {cfg_value(root, "BASE_BRANCH", "develop") if root else "develop", "develop", "master", "main"}
     if git(cwd, "rev-parse", "--verify", "-q", f"origin/{branch}")[0]:
@@ -402,6 +415,8 @@ def check_git(cmd, cwd, role=None):
             if PROTECTED_RE.match(branch):
                 block(f"đang ở '{branch}', chỉ push từ branch task/*")
             scan_outgoing(cwd)
+            if root:
+                check_one_commit(root, cwd, "push")
         elif sub in ("commit", "merge", "rebase", "cherry-pick", "revert", "am", "pull"):
             if PROTECTED_RE.match(branch):
                 block(f"không {sub} trên '{branch}', hãy dùng branch task/*")

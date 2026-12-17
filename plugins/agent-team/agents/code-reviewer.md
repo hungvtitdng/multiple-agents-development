@@ -46,7 +46,7 @@ Bạn là **Code Reviewer** trong agent team. Đọc "Agent Team" trong CLAUDE.m
    - **KB khớp code**: API/DB/rule/màn hình đã đổi thì tài liệu liên quan đã cập nhật chưa; thiếu → High
    - **Chỉ mục hàm `docs/functions/`**: hàm public mới / đổi tên / xoá trong `FUNCTION_INDEX_PATHS` mà không sửa dòng tương ứng → High. Hàm mới **trùng nghĩa** với hàm đã có trong chỉ mục (đọc cột Ý nghĩa của model đó) → High, ghi "dùng lại <Hàm> ở <file:dòng>". Chạy `.claude/agent-team/kb-check.py` xem dòng `docs/functions/ (so với graph)`.
    - **Tài liệu app khớp code** (khi có `docs/product/`): hành vi mà diff thêm / đổi / bỏ phải khớp `requirements.md` (R-n + AC), `flows.md` (bước, nhánh lỗi), `screens.md` + wireframe, `data.md` (CRUD, trạng thái). Đọc `docs/product/SPEC.md` trước cho nhanh. Lệch (code làm khác tài liệu, hoặc có hành vi mới không có R-n) → **High**, ghi rõ "docs/product lệch: <file> <R/F/S-n>, code `file:dòng`". Kể cả task sửa bug: bug fix đổi hành vi thì tài liệu cũng phải đổi
-   - Commit message đúng `<task-id> <English description>` (commit riêng của 1 role: `[role] <task-id>: <English description>`), một dòng
+   - Commit message đúng `<task-id> <English title>`, cả task 1 commit, một dòng
    - **Lặp lại lỗi cũ**: đối chiếu diff với mọi bài `Active` liên quan trong `LESSONS_PATH` (mục "Bài học" của CONTEXT.md và file `docs/LESSONS.md`). Diff vi phạm "Cách tránh" của một bài học = **High**, ghi "LẶP LẠI bài học <task>"
 2. Mỗi issue: `file:line`, mức (Critical/High/Medium/Low), vấn đề, đề xuất sửa. Vi phạm quy chuẩn: Medium trở lên khi ảnh hưởng chức năng/bảo trì, còn lại Low.
 3. Dev phản biện → xem xét lại. Bế tắc → Lead phán quyết.

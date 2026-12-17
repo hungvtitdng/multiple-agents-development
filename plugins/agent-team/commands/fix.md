@@ -68,7 +68,9 @@ Ghi kết luận vào TASK.md dưới dòng `FIX-<n>`. Dev chỉ sửa khi có `
 4. S6: như bảng mục 4, `- Bài học: KHÔNG CÓ`.
 5. Dev hoặc reviewer thấy phải đổi logic / điều kiện / dữ liệu, hoặc Security Critical/High → nâng lên THƯỜNG, sửa dòng `FIX-<n> loại`, quay lại mục 3.
 
-Commit **1 lần** ở S6: `pool.py commit <task-id> all "fix <short English description>"` → squash vào commit sẵn có của task (giữ message gốc), branch luôn 1 commit.
+Commit **1 lần** ở S6, branch luôn đúng 1 commit:
+- Chưa merge: `pool.py commit <task-id> all "<title của commit đang có>"` → gộp vào commit của task, title giữ nguyên.
+- Đã merge (branch `-fix<n>`): `pool.py commit <task-id> all "Fix <short English title>"` → mọi commit của lần fix gộp thành 1. Không gộp vào commit đã nằm trên nhánh gốc (phải force push nhánh gốc, cấm).
 
 ## 5. Bài học (fix THƯỜNG / SAI YÊU CẦU: bắt buộc, `- Bài học: YES`)
 **Lead viết** vào `LESSONS_PATH` (theo `task.md` mục 11), lấy từ 3 ý của dev + lớp thủng. Bug user tìm ra sau khi team báo xong = lưới của team thủng, luôn có bài học. Mỗi bài đủ 4 dòng:

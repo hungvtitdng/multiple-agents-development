@@ -13,5 +13,5 @@ Cách làm việc, cách gọi agent, board, quyền sửa file, git: theo `task
    - Chưa có `design/logic.md` → yêu cầu đã chốt là yêu cầu gốc trong TASK.md.
    - Góp ý của dev = phần sau task-id trong `$ARGUMENTS` và mọi tin nhắn user gõ trong phiên.
 3. **Không code, không `echo S3`.**
-4. `pool.py commit <task-id> all "<English description>"` + push nhánh (không PR).
+4. `pool.py commit <task-id> all "<English title>"` + push nhánh (đã push trước đó: `--force-with-lease`) (không PR).
 5. Báo user: đường dẫn `plan.md`, mục 6 (Dễ hỏng), mục 7 (Dev tự quyết). Rồi chờ: user góp ý → quay lại bước 2; user chốt → dừng, nhắc lệnh kế `/agent-team:task <task-id>`.

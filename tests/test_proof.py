@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -75,6 +76,14 @@ def guard(root, tool, ti, role=None):
 
 TASK = ("- Loại: VỪA\n- Phương án chốt: B\n- File sẽ đổi: app/a.rb\n- E2E: N/A\n- Converge: N/A\n\n"
         "## 5. Bảng chấm điểm\n| Tiêu chí | Trọng số | A | B |\n|---|---|---|---|\n| Đáp ứng AC | ×3 | 2 | 4 |\n| Bảo mật | ×3 | 5 | 3 |\n")
+ASSUME_HEAD = ("\n## 2. Giả định (Assumption) cần user xem lại\n| Điểm chưa rõ | Cách hiểu đã chọn (best solution) | Lý do | Phương án khác đã xét | Ưu | Nhược "
+               "| Ảnh hưởng nếu sai | Mức ảnh hưởng (Cao / Trung bình / Thấp) | Ai đề xuất | Client xác nhận |\n|---|---|---|---|---|---|---|---|---|---|\n")
+ASSUME_ROW = "| Huỷ đơn đã giao? | Không | ít rủi ro | Cho huỷ 24h | đơn giản | kém linh hoạt | sửa API | Cao | BA | |\n"
+
+
+def assumed(line, rows="", kind="VỪA"):
+    return f"- Loại: {kind}\n- Giả định: {line}\n{ASSUME_HEAD}{rows}"
+
 
 p = project()
 fp0 = proof.fingerprint(p)
@@ -87,26 +96,48 @@ check("vân tay: trả code về thì như cũ", proof.fingerprint(p), fp0)
 
 check("split: code + test so với nhánh gốc", proof.split_changed(p), (["app/a.rb"], ["spec/a_spec.rb"]))
 INTAKE = "- Vì sao: giảm hoàn tiền tay\n- Không làm: hoàn một phần\n- Thất bại khi: chậm hơn cách cũ\n- Đọc lại yêu cầu: OK\n"
-check("S3: thiếu mục 0b + builder check", len(proof.missing(p, "T1", "S3", TASK)), 5)
+check("S3: thiếu mục 0b + builder check + giả định", len(proof.missing(p, "T1", "S3", TASK)), 6)
 check("plan-check: sai số lượng tham số", cli(p, "plan-check", "T1", "2", "1"), 2)
 check("plan-check: ghi số câu", cli(p, "plan-check", "T1", "2", "1", "0"), 0)
 check("S3: Thất bại khi còn TODO bị chặn", any("Thất bại khi" in m for m in proof.missing(p, "T1", "S3", TASK + INTAKE.replace("chậm hơn cách cũ", "TODO"))), True)
-check("S3: fleet ghi FLEET cho qua", proof.missing(p, "T1", "S3", TASK + INTAKE.replace(": OK", ": FLEET")), [])
-TASK += INTAKE
+check("S3: fleet ghi FLEET cho qua", proof.missing(p, "T1", "S3", TASK + INTAKE.replace(": OK", ": FLEET") + "- Giả định: 1\n" + ASSUME_HEAD + ASSUME_ROW), [])
+TASK += INTAKE + "- Giả định: 1\n" + ASSUME_HEAD + ASSUME_ROW
 check("S3: phương án B đạt ngưỡng 3", proof.missing(p, "T1", "S3", TASK), [])
 check("S3: thiếu File sẽ đổi", any("File sẽ đổi" in m for m in proof.missing(p, "T1", "S3", TASK.replace("- File sẽ đổi: app/a.rb\n", ""))), True)
 check("S3: chọn A (Đáp ứng AC = 2) bị chặn", any("Đáp ứng AC" in m for m in proof.missing(p, "T1", "S3", TASK.replace("chốt: B", "chốt: A"))), True)
 check("S3: không có cột cho phương án chốt", any("không có cột" in m for m in proof.missing(p, "T1", "S3", TASK.replace("chốt: B", "chốt: Gộp"))), True)
-check("S3: NHỎ không cần bảng điểm, File sẽ đổi", proof.missing(p, "T1", "S3", "- Loại: NHỎ\n"), [])
+check("S3: NHỎ không cần bảng điểm, File sẽ đổi", proof.missing(p, "T1", "S3", "- Loại: NHỎ\n- Giả định: KHÔNG CÓ\n"), [])
 write(p, "docs/agent-tasks/T1/CONTEXT.md", "## Case sẽ bị kiểm\n| TC-10 | x | y | 404 |\n")
 check("S3: CONTEXT thiếu case P1 cho dev", any("thiếu case P1: TC-1" in m for m in proof.missing(p, "T1", "S3", TASK)), True)
 write(p, "docs/testing/cases/T1.md", "| ID | AC | Loại | Ưu tiên |\n|---|---|---|---|\n| TC-2 | AC-1 | E2E | P2 |\n")
 check("S3: test case chưa có P1", any("chưa có case ưu tiên P1" in m for m in proof.missing(p, "T1", "S3", TASK)), True)
 os.remove(os.path.join(p, "docs/testing/cases/T1.md"))
 check("S3: chưa có file test case", any("test-designer viết case P1" in m for m in proof.missing(p, "T1", "S3", TASK)), True)
-check("S3: NHỎ không cần case P1 trong CONTEXT", proof.missing(p, "T1", "S3", "- Loại: NHỎ\n"), [])
+check("S3: NHỎ không cần case P1 trong CONTEXT", proof.missing(p, "T1", "S3", "- Loại: NHỎ\n- Giả định: KHÔNG CÓ\n"), [])
 write(p, "docs/testing/cases/T1.md", "| ID | AC | Loại | Ưu tiên |\n|---|---|---|---|\n| TC-1 | AC-1 | request | P1 |\n")
 write(p, "docs/agent-tasks/T1/CONTEXT.md", "## Case sẽ bị kiểm\n| TC-1 | x | y | 404 |\n")
+
+am = lambda text: proof.assumption_missing(p, "T1", text)
+check("giả định: để trống bị chặn", any("chưa khai" in m for m in am("- Loại: VỪA\n")), True)
+check("giả định: TODO bị chặn", any("chưa khai" in m for m in am(assumed("TODO (số dòng)"))), True)
+check("giả định: giá trị lạ bị chặn", any("chưa khai" in m for m in am(assumed("vài cái", ASSUME_ROW))), True)
+check("giả định: KHÔNG một mình bị chặn", any("chưa khai" in m for m in am(assumed("KHÔNG", ASSUME_ROW))), True)
+check("giả định: khai 2, bảng 1 dòng", any("bảng mục 2 có 1" in m for m in am(assumed("2", ASSUME_ROW))), True)
+check("giả định: KHÔNG CÓ nhưng bảng có dòng", any("bảng mục 2 có 1" in m for m in am(assumed("KHÔNG CÓ", ASSUME_ROW))), True)
+check("giả định: KHÔNG CÓ nhưng Challenger đếm 1", any("Challenger" in m for m in am(assumed("KHÔNG CÓ"))), True)
+check("giả định: khai khớp, đủ cột", am(assumed("1", ASSUME_ROW)), [])
+check("giả định: thiếu Ảnh hưởng nếu sai", any("Ảnh hưởng nếu sai" in m for m in am(assumed("1", ASSUME_ROW.replace("sửa API", "-")))), True)
+check("giả định: ô có dấu \\| không lệch cột", am(assumed("1", ASSUME_ROW.replace("ít rủi ro", "a \\| b"))), [])
+check("giả định: NHỎ không đối chiếu Challenger", am(assumed("KHÔNG CÓ", kind="NHỎ")), [])
+check("giả định: ĐÃ CHIA kế thừa module, không kiểm", am("- Loại: ĐÃ CHIA (M-1)\n"), [])
+n = project()
+cli(n, "plan-check", "T1", "3", "0", "0")
+check("giả định: KHÔNG CÓ, Challenger 0 → qua", proof.assumption_missing(n, "T1", assumed("KHÔNG CÓ")), [])
+with sqlite3.connect(os.path.join(n, ".agent-team/board.db")) as db:
+    db.execute("CREATE TABLE whys (id INTEGER, task TEXT, status TEXT)")
+    db.executemany("INSERT INTO whys VALUES (?,?,?)", [(7, "T1", "assumption"), (8, "T1", "agreed"), (9, "T2", "assumption")])
+check("giả định: WHY chốt bằng assumption chưa vào bảng", [("WHY-7" in m, "WHY-8" in m, "WHY-9" in m) for m in proof.assumption_missing(n, "T1", assumed("KHÔNG CÓ"))], [(True, False, False)])
+check("giả định: WHY đã dẫn trong bảng", proof.assumption_missing(n, "T1", assumed("1", ASSUME_ROW.replace("ít rủi ro", "WHY-7"))), [])
 
 check("S5: chưa đo gì → thiếu test, lint, base", len(proof.missing(p, "T1", "S5", TASK)), 3)
 check("run test: exit 0", cli(p, "run", "T1", "test"), 0)
@@ -157,6 +188,20 @@ cli(o, "plan-check", "T1", "0", "0", "0")
 check("PLAN_APPROVAL=owner: thiếu Owner duyệt", any("Owner duyệt" in m for m in proof.missing(o, "T1", "S3", TASK)), True)
 check("PLAN_APPROVAL=owner: user đã duyệt", proof.missing(o, "T1", "S3", TASK + "- Owner duyệt phương án: APPROVED\n"), [])
 check("PROOF_GATE=0: tắt cổng", proof.missing(project("PROOF_GATE=0\n"), "T1", "S5", TASK), [])
+
+t = project()
+template = open(os.path.join(HERE, "..", "plugins", "agent-team", "templates", "TASK.md"), encoding="utf-8").read()
+BOARD = os.path.join(HERE, "..", "plugins", "agent-team", "scripts", "board.py")
+write(t, "docs/agent-tasks/T1/TASK.md", template)
+write(t, ".agent-team/stage", "S1\n")
+to_s3 = lambda: guard(t, "Bash", {"command": "echo S3 > .agent-team/stage"})
+set_fields = lambda *kv: subprocess.run([sys.executable, BOARD, "field", "T1", *kv], cwd=t, capture_output=True, text=True).returncode
+check("mẫu TASK.md: board.py field điền được", set_fields("Loại=NHỎ", "Tiêu chí nghiệm thu=sửa nhãn", "Workflow=N/A", "UI mockup=N/A"), 0)
+check("guard: S3 chưa khai giả định bị chặn", (to_s3(), "Giả định: chưa khai" in guard.err), (B, True))
+set_fields("Giả định=2")
+check("guard: S3 khai 2 nhưng bảng mẫu trống bị chặn", (to_s3(), "bảng mục 2 có 0" in guard.err), (B, True))
+set_fields("Giả định=KHÔNG CÓ")
+check("guard: S3 khai KHÔNG CÓ thì hết lỗi giả định", (to_s3(), "Giả định" in guard.err), (OK, False))
 
 g = project()
 write(g, "docs/agent-tasks/T1/TASK.md", TASK)

@@ -11,7 +11,7 @@ Lead:
   fill            mở worktree cho task READY tới đủ MAX_PARALLEL (in việc Lead làm tiếp); module theo cột Ưu tiên (Cao / Thường / Thấp) rồi thứ tự bảng Module
                   chạy được cả khi đang IT (worktree tạo từ commit trước commit đang merge); merge-begin / merge-end tự gọi fill
   set <M-n/T-k> <RUNNING|GAP|FIX|BLOCKED|MERGE_WAIT> [--note ".."]
-  commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   agent xong: add file vùng của role + commit `[role] task-id: mô tả` (role `all`: `task-id mô tả`), 1 dòng kết quả
+  commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   add file (role `all`: cả task, mọi repo) + gộp mọi commit của task về 1 commit `<task-id> <title>`
   merge-begin <M-n/T-k>    rebase branch task lên branch phiên, squash 1 commit, merge --ff-only; conflict → --abort, FIX
                            task không chạm code đã merge từ lúc nó bắt đầu (cùng điều kiện CAN_IT của merge-check) → bỏ IT, tự merge-end pass
   merge-end <M-n/T-k> pass|fail [--note ".."]   pass: xoá worktree + DONE; fail: lùi commit, FIX
@@ -113,36 +113,122 @@ def git(root, *args):
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
+TASK_SUBJECT_RE = re.compile(r"^(?:\[[a-z][a-z-]*\] )?((?=[\w.-]*\d)(?:[\w.]+-[\w.-]+|[A-Z]+\d+))(?::| )")
+COMMIT_FORMAT_RE = re.compile(r"^[\w.-]*\d[\w.-]* \S")
+
+
 def is_task_commit(subject, task_id):
     return subject.startswith(f"{task_id} ") or f"] {task_id}:" in subject
 
 
-def squash_task(wdir, base, task_id):
-    _, mb = git(wdir, "merge-base", "HEAD", base)
-    code, shas = git(wdir, "rev-list", "--reverse", f"{mb}..HEAD")
-    shas = shas.split() if not code else []
-    if len(shas) <= 1:
-        return ""
-    _, subjects = git(wdir, "log", "--format=%s", f"{mb}..HEAD")
-    if any(not is_task_commit(x, task_id) for x in subjects.splitlines()):
-        return f"không squash: {mb[:7]}..HEAD có commit của task khác"
-    _, rows = git(wdir, "log", "--reverse", "--format=%H %s", f"{mb}..HEAD")
-    team = [x.split(" ", 1)[0] for x in rows.splitlines() if x.split(" ", 1)[-1].startswith(("[team] ", f"{task_id} ")) and not VI_RE.search(x)]
-    keep = team[0] if team else shas[-1]
-    if not git(wdir, "diff", "--quiet", mb, "HEAD")[0]:
+def commit_task_id(subject):
+    m = TASK_SUBJECT_RE.match(subject)
+    return m.group(1) if m else None
+
+
+def log_rows(repo, rng):
+    code, out = git(repo, "log", "--topo-order", "--format=%H%x09%P%x09%s", rng)
+    rows = [l.split("\t", 2) for l in out.splitlines()] if not code else []
+    return [(sha, " " in parents, subject) for sha, parents, subject in rows]
+
+
+def merge_base(repo, ref):
+    code, out = git(repo, "merge-base", "HEAD", ref)
+    return out if not code else None
+
+
+def task_range(repo, base, own_ids):
+    """(commit gốc, commit của nhánh mới → cũ). Nhánh tách từ production / staging thì gốc là chỗ tách, không cuốn commit của nhánh đó."""
+    best = merge_base(repo, base)
+    refs = git(repo, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads", "refs/remotes/origin")[1].split()
+    for ref in refs:
+        mb = merge_base(repo, ref) if PROTECTED_RE.match(ref.removeprefix("origin/")) else None
+        if not mb or mb == best:
+            continue
+        if not best or (merge_base(repo, best) == best and not git(repo, "merge-base", "--is-ancestor", best, mb)[0]
+                        and not any(is_task_commit(x, t) for _, _, x in log_rows(repo, f"{best}..{mb}") for t in own_ids)):
+            best = mb
+    return best, log_rows(repo, f"{best}..HEAD") if best else []
+
+
+def fold_task(repo, base, task_id, title=None):
+    """Gộp mọi commit của task (kể cả commit không mã task) về 1 commit `<task-id> <title>`. Trả (ghi chú, lỗi)."""
+    start, rows = task_range(repo, base, [task_id])
+    mine = lambda x: is_task_commit(x, task_id) or not commit_task_id(x)
+    run = rows
+    if not all(mine(x) for _, _, x in rows):
+        n = next(i for i, (_, merge, x) in enumerate(rows) if merge or not mine(x))
+        run, rest = rows[:n], rows[n:]
+        if any(is_task_commit(x, task_id) for _, _, x in rest):
+            return "", "commit của task nằm xen giữa commit task khác: " + "; ".join(x for _, _, x in rest if not mine(x))[:200]
+        start = rest[0][0]
+    if not run:
+        return "", ""
+    own = [x for _, _, x in run if is_task_commit(x, task_id)]
+    last = next((x for x in own if not VI_RE.search(x)), own[0] if own else f"{task_id} {run[0][2]}")
+    subject = f"{task_id} {title}" if title else re.sub(r"^\[[a-z-]+\] (\S+):", r"\1", last)
+    if len(run) == 1 and run[0][2] == subject:
+        return "", ""
+    if len(run) > 1 and not git(repo, "diff", "--quiet", start, "HEAD")[0]:
         die("task không còn thay đổi nào so với branch gốc: không squash")
-    git(wdir, "reset", "--soft", mb)
-    code, out = git(wdir, "commit", "-q", "-C", keep)
+    code, sha = git(repo, "commit-tree", "HEAD^{tree}", "-p", start, "-m", subject)
     if code:
-        die(f"squash lỗi: {out[-300:]}")
-    return f"squash {len(shas)} commit → 1"
+        die(f"squash lỗi: {sha[-300:]}")
+    git(repo, "reset", "--soft", sha)
+    return (f"squash {len(run)} commit → 1" if len(run) > 1 else ""), ""
 
 
-def task_base(root, wdir):
-    if wdir != root:
-        return git(root, "rev-parse", "HEAD")[1]
+def pool_session(root, rows):
+    """Branch phiên đang điều phối nhiều task (còn worktree, hoặc đã merge task của pool): không viết lại lịch sử."""
+    path = os.environ.get("AGENT_TEAM_BOARD_DB") or os.path.join(root, ".agent-team", "board.db")
+    if not os.path.isfile(path):
+        return False
+    con = sqlite3.connect(path, timeout=5)
+    try:
+        tasks = con.execute("SELECT task_id, state, worktree FROM pool").fetchall()
+    except sqlite3.Error:
+        return False
+    finally:
+        con.close()
+    ids = {commit_task_id(x) for _, _, x in rows}
+    return any(t in ids or (w and st not in ("WAIT", "DONE")) for t, st, w in tasks)
+
+
+def commit_issues(root, repo):
+    """Vì sao branch chưa được push / mở PR: mỗi task đúng 1 commit, đúng format `<task-id> <title>`."""
+    slug = git(repo, "branch", "--show-current")[1].split("/", 1)[-1]
+    own = {slug, re.sub(r"-fix\d*$", "", slug)}
+    try:
+        own.add(open(os.path.join(root, ".agent-team", "task"), encoding="utf-8").read().strip())
+    except OSError:
+        pass
+    own.discard("")
+    _, rows = task_range(repo, repo_base(root, repo), own)
+    session = os.path.realpath(repo) == os.path.realpath(root) and pool_session(root, rows)
+    count = {}
+    for _, merge, x in rows:
+        tid = next((t for t in own if is_task_commit(x, t)), None) or commit_task_id(x)
+        if tid and not merge and not (session and tid in own):
+            count[tid] = count.get(tid, 0) + 1
+    out = [f"{t} có {n} commit" for t, n in count.items() if n > 1]
+    if not session:
+        out += [f"commit merge `{x}`" if merge else f"sai format `{x}`" for _, merge, x in rows if merge or not COMMIT_FORMAT_RE.match(x)]
+    return out
+
+
+def repo_base(root, repo):
     b = cfg(root, "BASE_BRANCH", "develop")
-    return f"origin/{b}" if not git(root, "rev-parse", "--verify", "-q", f"origin/{b}")[0] else b
+    for pair in cfg(root, "BASE_BRANCHES", "").split():
+        name, _, v = pair.partition("=")
+        if v and os.path.realpath(os.path.join(root, name)) == os.path.realpath(repo):
+            b = v
+    return f"origin/{b}" if not git(repo, "rev-parse", "--verify", "-q", f"origin/{b}")[0] else b
+
+
+def task_repos(root):
+    names = [".", *cfg(root, "REPOS", "").split()]
+    paths = [os.path.realpath(os.path.join(root, n)) for n in names]
+    return [p for p in dict.fromkeys(paths) if os.path.exists(os.path.join(p, ".git"))]
 
 
 def row(db, label):
@@ -439,7 +525,7 @@ def cmd_add(db, root, a):
     if not m or m["state"] not in ("DESIGN", "SPLIT", "DONE"):
         die(f"{mod} chưa debate (`pool.py fill` hoặc `module {mod} --state DESIGN`): task chỉ thêm khi đang chia task, READY sau `--state SPLIT`")
     if not re.match(r"^[\w.-]+$", a.task_id, re.A):
-        die("task-id chỉ gồm chữ tiếng Anh không dấu, số, . _ - (dùng trong commit `[role] task-id: ...`)")
+        die("task-id chỉ gồm chữ tiếng Anh không dấu, số, . _ - (dùng trong commit `<task-id> <title>`)")
     for d in [x.strip() for x in (a.deps or "").split(",") if x.strip()]:
         if not LABEL_RE.match(d):
             die(f"phụ thuộc '{d}' phải dạng M-<n>/T-<k> (hoặc M-DB/T-<k>)")
@@ -820,7 +906,9 @@ def cmd_merge_begin(db, root, a):
     if git(wt, "status", "--porcelain", "--untracked-files=no")[1]:
         die(f"worktree {r['worktree']} còn thay đổi chưa commit: pool.py commit trước")
     _, head = git(root, "rev-parse", "HEAD")
-    sq = squash_task(wt, head, r["task_id"])
+    sq, err = fold_task(wt, head, r["task_id"])
+    if err:
+        die(f"{a.label}: {err}")
     base = fork_point(root, r["branch"], head)
     scan = touch_scan(root, wt, base, head, git(wt, "merge-base", "HEAD", head)[1])
     code, out = git(wt, "rebase", head)
@@ -1139,34 +1227,54 @@ def zone_of(root, rel):
     return "be" if under("BE_PATHS") else "fe" if under("FE_PATHS") else None
 
 
-def cmd_commit(db, root, a):
-    role, msg = a.role.strip().lower().split(":")[-1], " ".join(a.msg.split())
-    if VI_RE.search(a.task + msg):
-        die("task-id và mô tả commit phải viết bằng tiếng Anh (vd `pool.py commit RSU-123 all \"add order filter\"`)")
-    r = row(db, a.task) if LABEL_RE.match(a.task) else None
-    if a.set and not r:
-        die("--set chỉ dùng với task trong pool (M-n/T-k)")
-    wdir = os.path.join(root, r["worktree"]) if r and r["worktree"] else root
-    if PROTECTED_RE.match(git(wdir, "branch", "--show-current")[1]):
-        die("không commit trên main / master / develop / production / staging")
-    out = subprocess.run(["git", "-C", wdir, "status", "--porcelain", "--no-renames", "-uall"], capture_output=True, text=True).stdout
+def commit_repo(root, repo, role, task_id, title):
+    out = subprocess.run(["git", "-C", repo, "status", "--porcelain", "--no-renames", "-uall"], capture_output=True, text=True).stdout
     mine, take, left, secret = OWNER_ZONE.get(role), [], [], []
     for line in out.splitlines():
         f = line[3:].strip('"')
         z = zone_of(root, f)
         (secret if SECRET_FILE_RE.search(f) else left if f.startswith(".claude/") or (role != "all" and z not in (None, mine)) else take).append(f)
-    done = "không có file của role để commit"
     if take:
-        git(wdir, "add", "--", *take)
-        tid = r["task_id"] if r else a.task
-        code, err = git(wdir, "commit", "-q", "-m", f"{tid} {msg}" if role == "all" else f"[{role}] {tid}: {msg}", "--", *take)
+        git(repo, "add", "--", *take)
+        code, err = git(repo, "commit", "-q", "-m", f"{task_id} {title}", "--", *take)
         if code:
             die(f"commit lỗi: {err[-300:]}")
-        sq = squash_task(wdir, task_base(root, wdir), r["task_id"] if r else a.task)
-        done = f"{len(take)} file · {git(wdir, 'rev-parse', '--short', 'HEAD')[1]}" + (f" · {sq}" if sq else "")
-    print(f"[{role}] {a.task}: {done}"
-          + (f" · còn {len(left)} file vùng role khác / .claude chưa commit: {', '.join(left[:5])}" if left else "")
-          + (f" · BỎ QUA file nhạy cảm: {', '.join(secret[:5])}" if secret else ""))
+    return take, left, secret
+
+
+def cmd_commit(db, root, a):
+    role, title = a.role.strip().lower().split(":")[-1], " ".join(a.msg.split())
+    if VI_RE.search(a.task + title):
+        die("task-id và mô tả commit phải viết bằng tiếng Anh (vd `pool.py commit RSU-123 all \"Add order filter\"`)")
+    r = row(db, a.task) if LABEL_RE.match(a.task) else None
+    if a.set and not r:
+        die("--set chỉ dùng với task trong pool (M-n/T-k)")
+    tid = r["task_id"] if r else a.task
+    in_pool = bool(r and r["worktree"])
+    main = os.path.join(root, r["worktree"]) if in_pool else root
+    branch = git(main, "branch", "--show-current")[1]
+    if PROTECTED_RE.match(branch):
+        die("không commit trên main / master / develop / production / staging")
+    failed = []
+    for repo in [main] if in_pool or role != "all" else task_repos(root) or [root]:
+        name = "" if repo in (main, os.path.realpath(main)) else f" · {os.path.relpath(repo, os.path.realpath(root))}"
+        if name and git(repo, "branch", "--show-current")[1] != branch:
+            if git(repo, "status", "--porcelain")[1]:
+                print(f"[{role}] {a.task}{name}: BỎ QUA, repo không đứng ở branch {branch} nhưng có file chưa commit")
+            continue
+        take, left, secret = commit_repo(root, repo, role, tid, title)
+        base = git(root, "rev-parse", "HEAD")[1] if in_pool else repo_base(root, repo)
+        session = not in_pool and not name and pool_session(root, task_range(repo, base, [tid])[1])
+        note, err = ("branch phiên: giữ nguyên commit đã có", "") if session else fold_task(repo, base, tid, title)
+        failed += [err] if err else []
+        if name and not take and not note:
+            continue
+        done = f"{len(take)} file · {git(repo, 'rev-parse', '--short', 'HEAD')[1]}" if take else "không có file của role để commit"
+        print(f"[{role}] {a.task}{name}: {done}" + (f" · {note}" if note else "")
+              + (f" · còn {len(left)} file vùng role khác / .claude chưa commit: {', '.join(left[:5])}" if left else "")
+              + (f" · BỎ QUA file nhạy cảm: {', '.join(secret[:5])}" if secret else ""))
+    if failed:
+        die("không gộp được về 1 commit: " + " | ".join(failed) + ". Báo user tách commit của task khác ra branch riêng")
     if a.set:
         a.label, a.state, a.note = a.task, a.set, None
         cmd_set(db, root, a)
@@ -1484,7 +1592,7 @@ def cmd_claim(db, root, a):
     text = open(p, encoding="utf-8").read()
     open(p, "w", encoding="utf-8").write(set_row(text, m, **{"Người chạy": me, "Trạng thái": "DESIGN", "Task-id": tid}))
     git(root, "add", real(root, APP_MD))
-    code, out = git(root, "commit", "-m", f"[lead] {tid}: claim {m}")
+    code, out = git(root, "commit", "-m", f"{tid} Claim {m}")
     if code:
         die(f"commit lỗi: {out[:200]}")
     code, out = git(root, "push", "-u", "origin", br)
@@ -1517,7 +1625,7 @@ def cmd_sync(db, root, a):
     _, docs = git(root, "diff", "--name-only", f"HEAD...{ref}", "--", real(root, "docs") + "/")
     _, code_files = git(root, "diff", "--name-only", f"HEAD...{ref}", "--", ".", ":!" + real(root, "docs"))
     _, br = git(root, "rev-parse", "--abbrev-ref", "HEAD")
-    code, out = git(root, "merge", "--no-ff", "-m", f"[lead] {br.split('/', 1)[-1]}: sync {ref}", ref)
+    code, out = git(root, "merge", "--no-ff", "-m", f"{br.split('/', 1)[-1]} Sync {ref}", ref)
     if code:
         _, files = git(root, "diff", "--name-only", "--diff-filter=U")
         git(root, "merge", "--abort")

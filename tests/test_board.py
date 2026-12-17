@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Test board.py: python3 tests/test_board.py"""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -152,6 +153,26 @@ check("HTML: giả định client đã xác nhận không còn ô chọn", "pill
 check("HTML: bảng so sánh phương án, B điểm cao nhất", 'class="otable"' in html and "Điểm cao nhất" in html and "<b>18</b>/20" in html)
 check("HTML tự chứa, không tải ngoài", "http://" not in html and "https://" not in html)
 
+NA = "20261217-no-assumption"
+nd = os.path.join(tmp, "docs", "agent-tasks", NA)
+os.makedirs(nd)
+
+
+def none_report(line, proof=None):
+    open(os.path.join(nd, "TASK.md"), "w", encoding="utf-8").write(f"## Điều kiện\n- Loại: VỪA\n{line}")
+    pf = os.path.join(tmp, ".agent-team", "proof", f"{NA}.json")
+    os.makedirs(os.path.dirname(pf), exist_ok=True)
+    open(pf, "w").write(proof or "{}")
+    run("report", NA)
+    return [open(os.path.join(nd, f"task-{NA}-report.{x}"), encoding="utf-8").read() for x in ("md", "html")]
+
+
+both = lambda text, reps: all(text in r for r in reps)
+check("báo cáo: khai KHÔNG CÓ + số Challenger đếm", both("Team khai không có giả định, Challenger tìm thấy 0 điểm phải đoán.", none_report("- Giả định: KHÔNG CÓ\n", '{"plan-check": {"minor": 0}}')))
+check("báo cáo: không có builder check thì không nhắc Challenger", both("Team khai không có giả định.", none_report("- Giả định: KHÔNG CÓ\n")))
+check("báo cáo: task cũ không có dòng Giả định", both("Team không ghi giả định nào.", none_report("")))
+shutil.rmtree(nd)
+
 # ---- báo cáo dự án: docs/report/REPORT.md ----
 _pd = os.path.join(tmp, "docs", "product")
 os.makedirs(_pd, exist_ok=True)
@@ -185,7 +206,6 @@ check("MD: khối mermaid + mockup để client xác nhận", "```mermaid" in re
 check("HTML không có mmdc: hiện mã + hướng dẫn cài", 'class="mmd"' in html and "mermaid-cli" in html)
 check("HTML: mockup nhúng iframe + ô xác nhận", 'class="mock"' in html and 'data-id="M-1 Huỷ đơn"' in html and 'name="W-1"' in html)
 del ENV["AGENT_TEAM_NO_MMDC"]
-import shutil
 if shutil.which("mmdc"):
     code, out = run("report", W)
     html = open(os.path.join(td, f"task-{W}-report.html"), encoding="utf-8").read()

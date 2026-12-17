@@ -105,7 +105,7 @@ check("đang MERGING fill không bị chặn", "Đang chạy" in run("fill")[1])
 check("status: task đang merge có thời gian chạy (từ .git/MERGE_HEAD)", re.search(r"🧪 Integration test \d\d:\d\d", run("status")[1]) is not None)
 code, out = run("merge-end", "M-1/T-1", "pass")
 log = sh(d, "git", "log", "--oneline", "-1")
-check("merge-end pass: rebase + ff, 1 commit của task (không commit merge), xoá worktree", "[backend-dev] 20261124-m1-t1: auth" in log and "merge" not in log and not os.path.isdir(w1))
+check("merge-end pass: rebase + ff, 1 commit của task (không commit merge), xoá worktree", "20261124-m1-t1 auth" in log and "merge" not in log and not os.path.isdir(w1))
 check("branch task giữ lại (không xoá branch)", "task/20261124-m1-t1" in sh(d, "git", "branch"))
 check("merge-end pass tự fill: T-1 merged → T-3 READY → được mở", "▶ M-1/T-3" in out)
 w3 = os.path.join(d, ".worktrees", "20261124-m1-t3")
@@ -142,8 +142,8 @@ cfg("MAX_PARALLEL=3\nTEST_MODE=mvp\n")
 check("TEST_MODE=mvp: IT chỉ TEST_CMD, E2E để M-E2E", "TEST_MODE=mvp: E2E để M-E2E" in run("merge-begin", "M-1/T-2")[1])
 cfg("MAX_PARALLEL=3\n")
 code, out = run("merge-end", "M-1/T-2", "pass")
-check("T-2 có 2 commit → squash: branch phiên chỉ 1 commit của T-2, giữ commit trước đó", sh(d, "git", "log", "--format=%s").count("20261124-m1-t2:") == 1
-      and "20261124-m1-t3: a" in sh(d, "git", "log", "--format=%s"))
+check("T-2 có 2 commit → squash: branch phiên chỉ 1 commit của T-2, giữ commit trước đó", sh(d, "git", "log", "--format=%s").count("20261124-m1-t2 ") == 1
+      and "20261124-m1-t3 a" in sh(d, "git", "log", "--format=%s"))
 check("task cuối của module merged → module DONE + tag", "✅ M-1 xong" in out and "20261124-app-m1-done" in sh(d, "git", "tag"))
 
 code, out = run("status")
@@ -404,8 +404,8 @@ for f in ("app/c.txt", "web/c.tsx", "docs/kb.md", ".env", "app/c.test.ts"):
     open(os.path.join(w21, f), "w").write("x\n")
 code, out = run("commit", "M-2/T-21", "agent-team:backend-dev", "them c")
 names = sh(w21, "git", "show", "--name-only", "--format=%s", "HEAD").split()
-check("commit: backend-dev → chỉ file vùng be + file ngoài mọi vùng, message `[role] task-id: mô tả`",
-      code == 0 and "[backend-dev] 20261126-m2-t21: them c" in sh(w21, "git", "log", "-1", "--format=%s") and "app/c.txt" in names and "docs/kb.md" in names
+check("commit: backend-dev → chỉ file vùng be + file ngoài mọi vùng, message `<task-id> <title>`",
+      code == 0 and "20261126-m2-t21 them c" in sh(w21, "git", "log", "-1", "--format=%s") and "app/c.txt" in names and "docs/kb.md" in names
       and "web/c.tsx" not in names and "app/c.test.ts" not in names)
 check("commit: báo file vùng role khác còn lại, bỏ qua .env", "vùng role khác" in out and "BỎ QUA" in out and ".env" not in names)
 code, out = run("commit", "M-2/T-21", "test-executor", "test c", "--set", "merge_wait")
@@ -427,14 +427,15 @@ sq = tempfile.mkdtemp()
 sh(sq, "git", "init", "-q", "-b", "develop")
 os.makedirs(os.path.join(sq, ".claude"))
 open(os.path.join(sq, ".claude", "agent-team.config"), "w").write("BASE_BRANCH=develop\n")
+open(os.path.join(sq, ".gitignore"), "w").write(".agent-team/\n")
 sh(sq, "git", "add", "."), sh(sq, "git", "commit", "-qm", "init")
 for first in ("20261217-t2 ca task", "[team] 20261217-t2: ca task"):
     sh(sq, "git", "switch", "-q", "-C", "task/t2", "develop")
     sh(sq, "git", "commit", "-q", "--allow-empty", "-m", first)
     open(os.path.join(sq, "a.txt"), "w").write("x\n")
     r2 = subprocess.run([sys.executable, POOL, "commit", "20261217-t2", "all", "sua theo review"], capture_output=True, text=True, cwd=sq)
-    check(f"commit all lần 2: squash về 1 commit, giữ `{first}`", r2.returncode == 0
-          and sh(sq, "git", "log", "--format=%s", "develop..HEAD").strip() == first)
+    check(f"commit all lần 2: squash về 1 commit, title mới thay `{first}`", r2.returncode == 0
+          and sh(sq, "git", "log", "--format=%s", "develop..HEAD").strip() == "20261217-t2 sua theo review")
 sh(sq, "git", "switch", "-q", "-C", "task/t2", "develop")
 sh(sq, "git", "commit", "-q", "--allow-empty", "-m", "[team] 20261217-t2: thêm bộ lọc")
 open(os.path.join(sq, "a.txt"), "w").write("z\n")
@@ -444,7 +445,79 @@ sh(sq, "git", "switch", "-q", "-C", "task/t2", "develop")
 sh(sq, "git", "commit", "-q", "--allow-empty", "-m", "20261217-t21 task khac")
 open(os.path.join(sq, "a.txt"), "w").write("y\n")
 r2 = subprocess.run([sys.executable, POOL, "commit", "20261217-t2", "all", "x"], capture_output=True, text=True, cwd=sq)
-check("t2 không nhận nhầm commit của t21", "không squash" in r2.stdout)
+subjects = lambda repo, base="develop": sh(repo, "git", "log", "--format=%s", f"{base}..HEAD").strip().splitlines()
+check("t2 không nhận nhầm commit của t21", r2.returncode == 0 and subjects(sq) == ["20261217-t2 x", "20261217-t21 task khac"])
+
+
+def lone(branch="task/T-1", base="develop", repo=sq):
+    sh(repo, "git", "checkout", "-q", "-f", "-B", branch, base)
+
+
+def put(name, msg=None, repo=sq):
+    open(os.path.join(repo, name), "w").write(name + "\n")
+    if msg:
+        sh(repo, "git", "add", name), sh(repo, "git", "commit", "-qm", msg)
+
+
+def fold(title="Add filter", cwd=sq):
+    return subprocess.run([sys.executable, POOL, "commit", "T-1", "all", title], capture_output=True, text=True, cwd=cwd)
+
+
+sys.path.insert(0, os.path.dirname(POOL))
+import pool as pool_mod
+issues = lambda repo=sq: pool_mod.commit_issues(sq, repo)
+lone()
+put("f1", "fix typo"), put("f2", "T-1 Add filter"), put("f3", "T-1 fix review"), put("f4")
+check("hook: nhánh nhiều commit + sai format bị báo", issues() == ["T-1 có 2 commit", "sai format `fix typo`"])
+r3 = fold()
+check("gộp cả commit tay không mã task, đủ file", r3.returncode == 0 and subjects(sq) == ["T-1 Add filter"]
+      and {"f1", "f2", "f3", "f4"} <= set(sh(sq, "git", "ls-tree", "--name-only", "HEAD").split()) and sh(sq, "git", "status", "--porcelain") == "")
+check("hook: đúng 1 commit thì cho qua", issues() == [])
+lone()
+put("f1", "T-1 a"), put("f2", "T-1 b")
+check("không còn file mới vẫn gộp", fold().returncode == 0 and subjects(sq) == ["T-1 Add filter"])
+fold("Add order filter")
+check("title lấy theo lần commit cuối", subjects(sq) == ["T-1 Add order filter"])
+sh(sq, "git", "switch", "-q", "develop"), put("dev", "T-9 other"), sh(sq, "git", "switch", "-q", "task/T-1")
+sh(sq, "git", "merge", "-q", "--no-edit", "develop")
+check("hook: commit merge develop bị báo", any("commit merge" in x for x in issues()))
+put("f5")
+check("đã merge develop vào nhánh: gộp 1 commit, không cuốn file của develop", fold().returncode == 0 and subjects(sq) == ["T-1 Add filter"]
+      and sorted(sh(sq, "git", "show", "--name-only", "--format=", "HEAD").split()) == ["f1", "f2", "f5"])
+lone()
+put("f1", "T-1 a"), put("g", "T-8 other task"), put("f2", "T-1 b")
+before = sh(sq, "git", "rev-parse", "HEAD")
+r3 = fold()
+check("commit task khác nằm xen giữa: báo lỗi, không viết lại", r3.returncode == 1 and "T-8 other task" in r3.stderr and sh(sq, "git", "rev-parse", "HEAD") == before)
+lone("production"), put("p1", "hotfix by hand"), put("p2", "release notes")
+lone(base="production"), put("f1", "T-1 a"), put("f2")
+check("nhánh tách từ production: không cuốn commit của production", fold().returncode == 0 and subjects(sq, "production") == ["T-1 Add filter"]
+      and "hotfix by hand" in subjects(sq))
+lone(), put("f1", "fix typo"), put("f2", "T-1 a"), sh(sq, "git", "branch", "-f", "staging"), put("f3")
+check("nhánh đã merge lên staging vẫn gộp đủ", fold().returncode == 0 and subjects(sq) == ["T-1 Add filter"])
+fe = os.path.join(os.path.realpath(tempfile.mkdtemp()), "fe")
+sh(sq, "git", "init", "-q", "-b", "develop", fe), sh(fe, "git", "commit", "-q", "--allow-empty", "-m", "init")
+def multi():
+    open(os.path.join(sq, ".claude", "agent-team.config"), "w").write(f"BASE_BRANCH=develop\nREPOS=\". {os.path.relpath(fe, os.path.realpath(sq))}\"\n")
+
+
+lone(), lone(repo=fe), multi(), put("f1"), put("x", "wip", fe), put("y", None, fe)
+check("nhiều repo: mỗi repo 1 commit", fold().returncode == 0 and subjects(sq) == subjects(fe) == ["T-1 Add filter"] and issues(fe) == [])
+lone("develop", "develop", fe), put("z", None, fe), lone(), multi(), put("f1")
+r3 = fold()
+check("repo khác không đứng ở branch task: không đụng, có báo", "BỎ QUA" in r3.stdout and "z" in sh(fe, "git", "status", "--porcelain"))
+open(os.path.join(sq, ".claude", "agent-team.config"), "w").write("BASE_BRANCH=develop\n")
+lone("task/20261217-app"), put("f1", "20261217-app Write docs"), put("f2", "20261217-m1-t1 Add login"), put("f3", "20261217-app Update APP.md")
+os.makedirs(os.path.join(sq, ".agent-team"), exist_ok=True)
+con = sqlite3.connect(os.path.join(sq, ".agent-team", "board.db"))
+con.executescript(pool_mod.SCHEMA)
+con.execute("INSERT INTO pool(label, task_id, module, title, state) VALUES('M-1/T-1', '20261217-m1-t1', 'M-1', 'x', 'DONE')"), con.commit(), con.close()
+check("branch phiên của app: commit điều phối không bị chặn", issues() == [])
+put("f4")
+r3 = subprocess.run([sys.executable, POOL, "commit", "20261217-app", "all", "Update docs"], capture_output=True, text=True, cwd=sq)
+check("branch phiên của app: không viết lại lịch sử", r3.returncode == 0 and len(subjects(sq)) == 4)
+put("f5", "20261217-m1-t1 Fix login")
+check("branch phiên: task con có 2 commit bị báo", issues() == ["20261217-m1-t1 có 2 commit"])
 sh(d, "git", "switch", "-q", "master")
 open(os.path.join(d, "app", "m.txt"), "w").write("x\n")
 code, out = run("commit", "20261126-le", "backend-dev", "x")
@@ -452,7 +525,7 @@ check("commit: từ chối trên master", code == 1 and "master" in out)
 sh(d, "git", "switch", "-q", "task/20261124-app")
 code, out = run("commit", "20261126-le", "backend-dev", "task le")
 check("commit: task lẻ (task-id) commit ở thư mục chính, không cuốn theo .claude/",
-      code == 0 and sh(d, "git", "show", "--name-only", "--format=%s", "HEAD").split("\n")[:3] == ["[backend-dev] 20261126-le: task le", "", "app/m.txt"])
+      code == 0 and sh(d, "git", "show", "--name-only", "--format=%s", "HEAD").split("\n")[:3] == ["20261126-le task le", "", "app/m.txt"])
 
 print(f"\n{total - fail}/{total} passed")
 sys.exit(1 if fail else 0)

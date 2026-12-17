@@ -27,6 +27,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -508,6 +509,58 @@ def intake_missing(root, task, text):
     return miss
 
 
+ASSUMPTION_COLS = ("Điểm chưa rõ", "Cách hiểu đã chọn", "Lý do", "Phương án khác", "Ưu", "Nhược", "Ảnh hưởng nếu sai", "Mức ảnh hưởng", "Ai đề xuất")
+EMPTY_CELLS = ("", "-", "TODO")
+
+
+def assumption_rows(text):
+    m = re.search(r"(?ms)^##\s+2\.[^\n]*\n(.*?)(?=^##\s|\Z)", text or "")
+    lines = [ln.strip() for ln in (m.group(1) if m else "").splitlines() if ln.strip().startswith("|")]
+    split = lambda ln: [re.sub(r"[`*]", "", c).strip() for c in re.split(r"(?<!\\)\|", ln)[1:]]
+    if len(lines) < 3:
+        return []
+    rows = [dict(zip(split(lines[0]), split(ln))) for ln in lines[2:]]
+    return [r for r in rows if any(v not in EMPTY_CELLS for v in r.values())]
+
+
+def assumed_whys(root, task):
+    path = os.environ.get("AGENT_TEAM_BOARD_DB") or os.path.join(root, ".agent-team", "board.db")
+    if not os.path.isfile(path):
+        return []
+    db = sqlite3.connect(path)
+    try:
+        return [r[0] for r in db.execute("SELECT id FROM whys WHERE task=? AND status='assumption' ORDER BY id", (task,))]
+    except sqlite3.Error:
+        return []
+    finally:
+        db.close()
+
+
+def assumption_missing(root, task, text):
+    kind = first(text, "Loại")
+    if kind not in ("NHỎ", "VỪA", "LỚN"):
+        return []
+    m = re.match(r"(?i)(\d+)\b|KHÔNG CÓ\b", field(text, "Giả định"))
+    if not m:
+        return ["Giả định: chưa khai (ghi số dòng ở bảng mục 2, hoặc KHÔNG CÓ)"]
+    declared, rows = int(m.group(1) or 0), assumption_rows(text)
+    miss = []
+    if declared != len(rows):
+        miss.append(f"Giả định: khai {m.group(0)} nhưng bảng mục 2 có {len(rows)} dòng")
+    for n, row in enumerate(rows, 1):
+        lack = [c for c in ASSUMPTION_COLS if next((v for k, v in row.items() if k.startswith(c)), "") in EMPTY_CELLS]
+        if lack:
+            miss.append(f"Giả định dòng {n} ở mục 2 còn trống: {', '.join(lack)}")
+    cells = " ".join(v for r in rows for v in r.values())
+    lost = [f"WHY-{i}" for i in assumed_whys(root, task) if not re.search(rf"\bWHY-{i}\b", cells)]
+    if lost:
+        miss.append(f"{', '.join(lost)} đã chốt bằng giả định nhưng bảng mục 2 chưa dẫn mã WHY")
+    minor = load(root, task).get("plan-check", {}).get("minor", 0) if kind != "NHỎ" else 0
+    if len(rows) < minor:
+        miss.append(f"Giả định: Challenger thấy {minor} điểm phải đoán (nhóm nhỏ) nhưng bảng mục 2 có {len(rows)} dòng")
+    return miss
+
+
 def stale(rec, fp):
     return rec.get("fp") != fp
 
@@ -518,7 +571,7 @@ def missing(root, task, stage, text):
     kind = first(text, "Loại")
     skel = "(M-SKEL" in field(text, "Loại").upper()
     big = kind in ("VỪA", "LỚN")
-    miss = []
+    miss = assumption_missing(root, task, text) if stage == "S3" else []
     if stage == "S3" and big:
         if not planned(text):
             miss.append("File sẽ đổi: danh sách file / thư mục / glob code mà phương án chốt sẽ sửa (hook so với diff ở S5, S6)")

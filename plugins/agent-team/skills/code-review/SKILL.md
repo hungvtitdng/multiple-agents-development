@@ -30,7 +30,7 @@ Không có file KB cho phần bị đổi → issue High "thiếu KB cho <phần
 5. **Hiệu năng**: truy vấn trong vòng lặp (N+1), list không phân trang, cột lọc/sắp xếp mới thiếu index, tải dữ liệu thừa.
 6. **Bảo trì**: lặp code, abstraction/option thừa, sửa code cũ không cần, đúng `coding-standards.md`. **Hàm mới trùng nghĩa** hàm đã có: đọc `docs/functions/<model>.md` của model bị chạm, so cột Ý nghĩa.
 7. **Test**: logic mới có test, test fail được nếu bỏ code.
-8. **KB khớp code** (kể cả chỉ mục hàm `docs/functions/`: hàm public thêm / đổi / xoá phải sửa dòng trong cùng commit), commit message một dòng `<task-id> <English description>` (commit riêng của 1 role: `[role] <task-id>: <English description>`).
+8. **KB khớp code** (kể cả chỉ mục hàm `docs/functions/`: hàm public thêm / đổi / xoá phải sửa dòng trong cùng commit), commit message một dòng `<task-id> <English title>`, cả task 1 commit.
 9. **Deploy**: diff có migration, ENV / KEY mới, script chạy tay, đổi cấu hình hạ tầng mà TASK.md mục 9 `Deploy notes` chưa ghi = **High**.
 
 ## 2. Nhóm lỗi hay sót (tìm bằng mẫu trong review-checklist.md của dự án)

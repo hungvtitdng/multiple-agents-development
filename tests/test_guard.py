@@ -470,8 +470,8 @@ open(os.path.join(cr, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n
 open(os.path.join(cr, "pr_en.md"), "w").write("Author: Võ Hùng\n\n## Problem\n- Add a filter\n")
 open(os.path.join(cr, "pr_vi.md"), "w").write("## Problem\n- Thêm bộ lọc\n")
 commits = [
-    ("commit đúng format", 'git commit -m "[backend-dev] T1: add validation"', OK),
-    ("commit -am đúng format", 'git commit -am "[lead] T1: update stage"', OK),
+    ("commit dạng [role] cũ bị chặn", 'git commit -m "[backend-dev] T1: add validation"', B),
+    ("commit -am đúng format", 'git commit -am "T1 Update stage"', OK),
     ("commit gộp của task: task-id mô tả", 'git commit -m "20261217-t2 add validation"', OK),
     ("commit tiếng Việt có dấu", 'git commit -m "20261217-t2 thêm bộ lọc"', B),
     ("commit giữ chữ màn hình trong dấu `", "git commit -m '20261217-t2 rename `Đặt lịch` button'", OK),
@@ -489,11 +489,11 @@ commits = [
     ("PR file chưa có", 'gh pr create --title "T1 add filter" --body-file none.md', B),
     ("gh pr view: không chặn", 'gh pr view --json url', OK),
     ("commit thiếu task-id", 'git commit -m "add validation"', B),
-    ("commit hai -m (có body)", 'git commit -m "[backend-dev] T1: add x" -m "body"', B),
-    ("commit có trailer trong 1 dòng", 'git commit -m "[lead] T1: x Co-Authored-By: Claude"', B),
-    ("commit --signoff", 'git commit -s -m "[lead] T1: x"', B),
+    ("commit hai -m (có body)", 'git commit -m "T1 Add x" -m "body"', B),
+    ("commit có trailer trong 1 dòng", 'git commit -m "T1 x Co-Authored-By: Claude"', B),
+    ("commit --signoff", 'git commit -s -m "T1 x"', B),
     ("commit không có -m", "git commit", B),
-    ("commit heredoc nhiều dòng", "git commit -m \"$(cat <<'EOF'\n[lead] T1: x\n\nbody\nEOF\n)\"", B),
+    ("commit heredoc nhiều dòng", "git commit -m \"$(cat <<'EOF'\nT1 x\n\nbody\nEOF\n)\"", B),
 ]
 for desc, cmd, exp in commits:
     check(desc, "Bash", {"command": cmd}, None, cr, exp)
@@ -1333,7 +1333,7 @@ sh(fr, "git", "push", "-q", "origin", "develop")
 for br in ("task/a", "task/b"):
     sh(fr, "git", "switch", "-q", "-c", br, "develop")
     open(os.path.join(fr, br.replace("/", "_")), "w").write("x\n")
-    sh(fr, "git", "add", "."), sh(fr, "git", "commit", "-qm", f"[team] {br}: x")
+    sh(fr, "git", "add", "."), sh(fr, "git", "commit", "-qm", "T-1 x")
     sh(fr, "git", "push", "-q", "origin", br)
 sh(fr, "git", "push", "-q", "origin", "task/b:develop")
 sh(fr, "git", "fetch", "-q", "origin")
@@ -1341,10 +1341,25 @@ sh(fr, "git", "switch", "-q", "task/a")
 fl = [
     ("force-with-lease branch task chưa merge: được", {"command": "git push --force-with-lease origin task/a"}, OK),
     ("force-with-lease sang branch khác: chặn", {"command": "git push --force-with-lease origin task/b"}, B),
+    ("force-with-lease đẩy vào develop: chặn", {"command": "git push --force-with-lease origin HEAD:develop"}, B),
     ("--force: vẫn chặn", {"command": "git push --force origin task/a"}, B),
 ]
 for desc, ti, exp in fl:
     check(desc, "Bash", ti, None, fr, exp)
+sh(fr, "git", "config", "push.default", "upstream"), sh(fr, "git", "branch", "-q", "-u", "origin/develop")
+check("force-with-lease không ghi branch mà upstream là develop: chặn", "Bash", {"command": "git push --force-with-lease"}, None, fr, B)
+sh(fr, "git", "branch", "-q", "-u", "origin/task/a")
+check("force-with-lease không ghi branch, upstream đúng branch task: được", "Bash", {"command": "git push --force-with-lease"}, None, fr, OK)
+os.makedirs(os.path.join(fr, ".claude"))
+open(os.path.join(fr, ".claude/agent-team.config"), "w").write("BASE_BRANCH=develop\n")
+check("push: task đúng 1 commit → được", "Bash", {"command": "git push --force-with-lease origin task/a"}, None, fr, OK)
+sh(fr, "git", "commit", "-q", "--allow-empty", "-m", "fix typo")
+for desc, cmd, exp in [("push: task có commit lẻ → chặn", "git push --force-with-lease origin task/a", B),
+                       ("gh pr create: task có commit lẻ → chặn", 'gh pr create --title "T-1 x" --body "x"', B),
+                       ("gh pr edit: không chặn", 'gh pr edit 3 --title "T-1 x"', OK)]:
+    check(desc, "Bash", {"command": cmd}, None, fr, exp)
+    total += 1
+total += 3
 sh(fr, "git", "switch", "-q", "task/b")
 check("force-with-lease branch đã merge vào develop: chặn", "Bash", {"command": "git push --force-with-lease origin task/b"}, None, fr, B)
 total += len(fl) + 1
