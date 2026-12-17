@@ -63,6 +63,7 @@
 ### A. <tên>
 - Mô tả: <tổng thể + kỹ thuật>
 - API contract:
+- Phạm vi chạm: (có xoá / ghi đè / đổi giá trị dùng chung / sửa hàm dùng chung: bảng giữ cùng giá trị, cascade ở DB, nơi gọi + transaction, cách xử lý từng chỗ; không có: KHÔNG)
 - Ưu:
 - Nhược:
 - Rủi ro:

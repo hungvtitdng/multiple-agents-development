@@ -39,6 +39,11 @@ Không có file KB cho phần bị đổi → issue High "thiếu KB cho <phần
 | Debug sót | Câu lệnh debug, log tạm, TODO mới |
 | State giao diện thiếu | Không xử lý loading / rỗng / lỗi, không dọn dẹp khi unmount |
 | Cấu hình cứng | Số/chuỗi/URL viết cứng thay vì config |
+| Nơi khác còn giữ giá trị | Xoá / ghi đè URL file, key, id, mã mà bảng, cột, snapshot, bản ghi xoá mềm khác còn trỏ tới |
+| Cascade ở DB | Xoá bản ghi ở bảng có khoá ngoại cascade trỏ tới: bảng con mất theo, không callback, không log |
+| Việc không rollback được trong transaction | Xoá file, gửi mail, gọi API ngoài chạy trước khi transaction ngoài cùng (kể cả của nơi gọi) commit |
+
+3 nhóm cuối: tự tìm trong schema và mọi nơi gọi, không chỉ dựa vào `Phạm vi chạm` của phương án hay dòng `Cần reviewer soi` của dev. Làm mất dữ liệu phải giữ = **Critical**.
 
 ## 3. Bài học cũ
 Đối chiếu diff với bài `Active` trong mục "Bài học" của CONTEXT.md và `docs/LESSONS.md`. Vi phạm "Cách tránh" = **High**, ghi "LẶP LẠI bài học <task>".

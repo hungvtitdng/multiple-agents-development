@@ -1,3 +1,15 @@
+# Release notes - 16/12/2026 (v0.65.5 - cả team đối chiếu hệ thống khi xoá / ghi đè dữ liệu)
+
+## Thay đổi
+- `backend-dev`, `frontend-dev`: thêm mục "Đối chiếu với hệ thống" (nơi giữ cùng giá trị, cascade ở DB, mọi chỗ gọi, không làm ngoài phương án, tách `Đã chạy` / `Chỉ đọc code`, `Cần reviewer soi`).
+- `solution-architect`: mỗi phương án có dòng `Phạm vi chạm`. Lead không chốt khi dòng này thiếu; `test-designer` viết test case theo dòng này.
+- Skill `code-review`: thêm 3 nhóm lỗi (nơi khác còn giữ giá trị, cascade ở DB, việc không rollback được trong transaction).
+- `task.md`, `fix.md` S5: Lead chuyển dòng `Cần reviewer soi` của dev cho `code-reviewer` và `security`.
+
+## Cần làm tay
+- `/plugin marketplace update multiple-agent`, `/plugin update agent-team@multiple-agent`, rồi mở phiên mới.
+- Dự án đã init: chép `templates/TASK.md` của plugin đè lên `.claude/agent-team/templates/`.
+
 # Release notes - 14/12/2026 (v0.65.4 - panel hiện đúng task đang chạy)
 
 ## Thay đổi

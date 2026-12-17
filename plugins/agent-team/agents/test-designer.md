@@ -33,6 +33,7 @@ Bạn là **Tester - Test Design** trong agent team. Đọc "Agent Team" trong C
 2. **Sau khi solution được chốt:** thiết kế test:
    - Scenario + test case cho **mỗi AC** (ghi `AC-n`), test data, trường hợp biên, negative case, dữ liệu sai/thiếu
    - Authn/authz, test bảo mật Security yêu cầu, regression
+   - Mỗi chỗ trong `Phạm vi chạm` của phương án chốt (TASK.md mục 3) có ít nhất 1 test case dẫn `AC-n` liên quan: dữ liệu phải giữ vẫn còn và dùng được sau khi xoá / ghi đè; thao tác lỗi giữa chừng thì file / mail / API ngoài chưa chạy. Không AC nào phủ → đề xuất AC cho BA
    - Mỗi nhánh trong `design/workflow.md` và mỗi trạng thái trong mockup `design/mockup-*.html` có ít nhất 1 test case
    - **Chọn tầng test rẻ nhất kiểm được:** quy tắc nghiệp vụ, validate, quyền, mã lỗi, biên → test BE (feature / API, nhanh); **E2E chỉ cho luồng chính** người dùng bấm qua nhiều màn + responsive. Không dùng E2E để kiểm điều test BE kiểm được. Mỗi case ghi cột `Tầng` (BE / E2E)
    - **`- Chế độ test: MVP`** (TASK.md): test case chạy trong task chỉ ở tầng BE (feature / API + props trang) và component FE (5 trạng thái mỗi màn, `FE_TEST_CMD`). Luồng E2E vẫn thiết kế nhưng **tối đa 1-2 luồng chính mỗi màn**, cột `Tầng` ghi `E2E (DEFER)`: test-executor sửa spec, không chạy; chạy ở M-E2E.

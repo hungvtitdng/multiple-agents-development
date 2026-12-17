@@ -55,6 +55,14 @@ Chọn phương án đầu tiên dùng được hoàn chỉnh:
 - Phần tử test E2E cần chọn: dùng nhãn / vai trò rõ, thiếu thì thêm `data-testid` (theo quy ước `docs/testing/automation-guide.md`).
 - Không hiển thị hay log data nhạy cảm ở client.
 
+## Đối chiếu với hệ thống, không chỉ với task
+- **Xoá, ghi đè, đổi giá trị dùng chung** (URL ảnh / file, id, mã, key cache / store): trước khi code, liệt kê **mọi màn, store, cache đang đọc cùng giá trị đó**: `grep -rn "<tên field>" <FE_PATHS>`. Làm mới đủ các nơi đó; nơi khác còn giữ URL đã xoá → báo GAP.
+- **Hành động xoá**: đối chiếu contract là xoá mềm hay xoá hẳn. Xoá hẳn mà mockup / contract không có bước xác nhận → báo GAP, không tự chọn.
+- **Thêm / sửa component, hook, hàm dùng chung**: mở **mọi chỗ dùng** (`grep -rn "<tên>" <FE_PATHS>`), kiểm props, state, quyền, thời điểm gọi ở từng màn; repo build nhiều app thì kiểm cả app kia.
+- **Không làm thêm ngoài phương án chốt**, kể cả chỗ "hợp chủ đề": đổi hành vi không ai yêu cầu là thay đổi không ai review, không ai test. Thấy cần → dừng phần đó, báo **GAP**.
+- **Test xanh của mình chỉ phủ case mình nghĩ ra.** Kết quả tách 2 dòng: `Đã chạy: <lệnh + kết quả>` và `Chỉ đọc code: <phần chưa chạy, vì sao>`.
+- **Tự đọc lại code mình không phải review.** Trả Lead 1 dòng `Cần reviewer soi: <chỗ rủi ro, caller, dữ liệu bị chạm>`; review do reviewer độc lập làm ở S5, không tự ghi "đã review".
+
 ## Skill (nạp khi cần, không đọc trước)
 - `agent-team:debate-board`: khi Lead giao lượt debate/review có post lên board
 
@@ -63,4 +71,4 @@ Chọn phương án đầu tiên dùng được hoàn chỉnh:
 - Không sửa: code BE, test (việc của test-executor), TASK.md, board, credentials. `.env*`: được thêm / sửa dòng cần thiết (KEY mới thì thêm cả vào `.env.example`, để trống giá trị), không commit, không in giá trị ra board / kết quả.
 
 ## Output
-- Kết quả trả về Lead: file đã đổi, lint/format, API còn thiếu hoặc lệch contract, GAP (nếu có).
+- Kết quả trả về Lead: file đã đổi, `Đã chạy` / `Chỉ đọc code`, `Cần reviewer soi`, lint/format, API còn thiếu hoặc lệch contract, GAP (nếu có).

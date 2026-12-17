@@ -42,6 +42,10 @@ Bạn là **Architect (Solution Architect)** trong agent team. Đọc "Agent Tea
      - `XỬ LÝ` (BE gộp / tính / cắt bớt rồi mới trả) khi có vai trò gọi được API nhưng không được thấy một phần dữ liệu thô (vd chỉ được xem tổng, không xem từng dòng của người khác). Cùng API mà các vai trò thấy khác nhau → tách endpoint theo vai trò hoặc `XỬ LÝ`.
      - Dù `PHẲNG`, BE vẫn làm: kiểm quyền, lọc dòng / cột theo quyền, phân trang, không trả cột bí mật (mật khẩu băm, token, khoá). Cần số liệu trên toàn bộ dữ liệu mà không tải hết về được (vượt 1 trang) → `XỬ LÝ`.
      - Số FE tính chỉ để **hiển thị**. API ghi dữ liệu (tạo đơn, thanh toán...) BE tự tính lại từ dữ liệu gốc, không tin số FE gửi lên.
+   - **`Phạm vi chạm`** (phương án có xoá, ghi đè, đổi giá trị dùng chung như URL file / key / id / mã, hoặc sửa hàm dùng chung; không có thì ghi `KHÔNG`). Tìm trong schema và code, mỗi chỗ ghi `file:dòng` + cách xử lý:
+     - mọi bảng / cột đang giữ cùng giá trị, kể cả snapshot, bản ghi xoá mềm, cột tên khác
+     - khoá ngoại trỏ tới bảng bị xoá có cascade ở DB (chạy ngoài framework: không callback, không xoá mềm, không log); chọn rõ xoá mềm hay xoá hẳn
+     - mọi nơi gọi hàm bị sửa và transaction / callback / job bao ngoài; việc không rollback được (xoá file, gửi mail, gọi API ngoài) đặt sau khi transaction ngoài cùng commit
    - Ưu / nhược / rủi ro / công sức
    - **Constitution** (khi `CONTEXT.md` có mục `C-n`): ghi `Constitution: OK` hoặc `vi phạm C-n vì <lý do>`. Phương án vi phạm chỉ được chọn khi owner đồng ý sửa constitution (ghi `docs/decisions/`, tăng phiên bản)
    - **Package / thư viện mới** (chưa có trong manifest của repo): trước hết xét không thêm gói (thư viện chuẩn, gói đã cài, tự viết vài dòng). Vẫn cần thêm → so sánh **ít nhất 2 lựa chọn + phương án không thêm gói**, mỗi lựa chọn ghi: bản phát hành gần nhất, license, kích thước / phụ thuộc kéo theo, CVE đã biết, mức phổ biến (số liệu từ `npm view <gói>`, `composer show -a <gói>`, `gem info -r <gói>`, `pip index versions <gói>`; không lấy được số nào thì ghi `Unverified`), rồi **vì sao chọn** và cách gỡ sau này. Trả Lead theo đúng cột của TASK.md mục 15. Không có gói mới: ghi `Package mới: KHÔNG`
@@ -49,7 +53,7 @@ Bạn là **Architect (Solution Architect)** trong agent team. Đọc "Agent Tea
    - BE render view (không có FE tách): **data shape** truyền vào từng view (để dựng view bằng mock trước khi BE xong)
    - Khung project (M-0): chốt `MOCK_PATHS` (1 thư mục, trong `FE_PATHS` hoặc `BE_PATHS`), báo Lead ghi config
    - Phương án được chọn: vẽ `docs/agent-tasks/<task-id>/design/sequence.md` (sơ đồ kỹ thuật)
-   - Viết theo dòng `- Mô tả:`, `- Ưu:`, `- Nhược:`, `- Rủi ro:` (Lead chép vào TASK.md mục 3, REPORT dựng bảng so sánh)
+   - Viết theo dòng `- Mô tả:`, `- Phạm vi chạm:`, `- Ưu:`, `- Nhược:`, `- Rủi ro:` (Lead chép vào TASK.md mục 3, REPORT dựng bảng so sánh)
 2. **Lượt WHY:** trả lời WHY về phương án của mình (có bằng chứng), hỏi WHY vào AC và phương án khác ("vì sao B không lo N+1 ở màn X?"), biểu quyết; phương án đổi thì post bản đã sửa. **Lượt chấm điểm:** chấm sau khi hết WHY.
 3. **Lượt 3 (khi Lead gộp ý hoặc có lỗi Security):** sửa phương án, kiểm **giải pháp gộp** có xung đột nội bộ không, xác nhận lại.
 4. Ưu tiên phương án **ít sửa code cũ**, hợp kiến trúc hiện tại. Không thêm framework/service không cần.
