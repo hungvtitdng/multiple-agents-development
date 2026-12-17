@@ -117,7 +117,10 @@
 ## 9. Thay đổi code & migration
 - File đã đổi (mỗi repo):
 - Migration: (verify migrate → rollback → migrate: OK/FAIL)
-- ENV / lệnh mới (đã ghi release-notes.md):
+- Deploy notes (Lead gom từ dòng `Deploy:` của dev; không có gì thì ghi `None`):
+
+| Trước / sau deploy | Việc | Lệnh | Chạy lại an toàn? | Quên thì hỏng gì |
+|---|---|---|---|---|
 
 ## 10. Kết quả test (Test Execution, chỉ kết quả đã chạy thật)
 | AC | Test | PASS / FAIL / BLOCKED / NOT RUN |

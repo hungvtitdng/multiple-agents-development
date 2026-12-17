@@ -26,6 +26,12 @@ TEST_PATHS="spec test e2e"
 # Thư mục mock duy nhất (FE dựng trước khi BE xong). Nằm trong FE_PATHS (FE tách) hoặc BE_PATHS (BE render view). Sổ: MOCKS.md
 MOCK_PATHS="frontend/src/mocks"
 
+# Skill riêng của dự án cho dev BE / FE (tên thư mục trong .claude/skills/, cách nhau bằng dấu cách). Dev và code-reviewer nạp skill khớp
+# với code đang sửa. Để trống = chỉ dùng phần chung của plugin + docs/engineering/. Khung mẫu: templates/skills/ của plugin.
+# Ví dụ dự án có cả Rails và PHP: BE_SKILLS="rails-backend php-backend"  FE_SKILLS="react-frontend"
+BE_SKILLS=
+FE_SKILLS=
+
 # Lệnh lint/format (init tự nhận diện). Dev chạy trước khi commit; Lead chỉ sang S5 khi pass. Để trống = bỏ qua.
 LINT_CMD=
 FORMAT_CMD=
@@ -35,7 +41,7 @@ FORMAT_CMD=
 VIEWPORTS="375 768 1280"
 
 # ---- E2E trình duyệt (Playwright), chạy bằng agent-db.sh e2e <task-id> trên DB riêng của task ----
-# Để trống E2E_CMD = dự án chưa có E2E (task có UI vẫn phải có, xem release-notes).
+# Để trống E2E_CMD = dự án chưa có E2E (task có UI vẫn phải có, khung mẫu: templates/e2e của plugin).
 # Lệnh có dấu $ thì để trong nháy ĐƠN ('...'), vì file này được nạp bằng shell.
 # full = mỗi task chạy E2E · mvp = task chỉ test BE + component, E2E: DEFER, chạy toàn bộ sau ở M-E2E (ship MVP nhanh)
 TEST_MODE=full
@@ -110,7 +116,7 @@ INTEGRATION_CMD=
 # File dùng chung: pool.py merge-check thấy dòng bị sửa / xoá ở đây thì giao code-reviewer quyết có IT không (chỉ thêm dòng: bỏ qua)
 SHARED_PATHS="routes config package.json composer.lock"
 
-# 1 = dùng code graph Graphify (cài riêng: xem release-notes của plugin; Lead chạy graphify update)
+# 1 = dùng code graph Graphify (cài riêng: lệnh cài ở /agent-team:init mục 5b; Lead chạy graphify update)
 USE_CODE_GRAPH=1
 
 # Chỉ mục hàm docs/functions/<model>.md: thư mục có hàm public cần ghi nghĩa (service, repository, model...).

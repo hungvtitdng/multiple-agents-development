@@ -59,7 +59,7 @@ Ghi kết luận vào TASK.md dưới dòng `FIX-<n>`. Dev chỉ sửa khi có `
 | S3 | Dev sửa **nguyên nhân gốc** + mọi chỗ cùng lỗi ở ý 2 nằm trong vùng của task. Chỗ cùng lỗi ngoài vùng task: không sửa, ghi vào báo cáo cho user. `agent-db.sh up <task-id>` lại nếu DB riêng của task đã bị `down`. |
 | S4 | `test-executor`: thêm **1 test bắt đúng bug này** (fail trên code cũ, pass trên code mới) + test cho case mới của test-designer (nếu có), chạy lại test của task. Bug ở giao diện: chạy lại E2E của màn đó. Ghi `test-report.md`, điền `- Kết quả test:`. |
 | S5 | `code-reviewer` + `security` review **chỉ diff của lần fix** (`git diff HEAD` + `git status --short`: lần fix chưa commit tới khi review xong), kiểm cả: đã sửa gốc chưa hay vá triệu chứng, chỗ cùng lỗi đã sửa hết chưa. code-reviewer đối chiếu thêm với hướng sửa architect đã duyệt (ghi trong TASK.md). Dòng `Cần reviewer soi` dev trả về → chép vào prompt của cả hai. Không challenger. |
-| S6 | **Xét lại KB cho lần fix** (không dùng lại kết luận của lần làm trước): fix đổi hành vi / API / DB / quyền / luật nghiệp vụ, hoặc nguyên nhân là KB sai / thiếu → chủ KB cập nhật đúng file (`task.md` mục 8), TASK.md mục 12 thêm dòng `FIX-<n>: <file KB đã sửa>`; chỉ sửa code cho đúng KB đang có → mục 12 ghi `FIX-<n>: KHÔNG CẦN - <lý do>`. Dòng `FIX-<n> (OPEN)` thành `FIX-<n> (FIXED)`, **bạn (Lead) viết bài học** (mục 5), `agent-db.sh down`, push lại **cùng branch** bằng `git push --force-with-lease` (commit đã squash về 1). |
+| S6 | **Xét lại KB cho lần fix** (không dùng lại kết luận của lần làm trước): fix đổi hành vi / API / DB / quyền / luật nghiệp vụ, hoặc nguyên nhân là KB sai / thiếu → chủ KB cập nhật đúng file (`task.md` mục 8), TASK.md mục 12 thêm dòng `FIX-<n>: <file KB đã sửa>`; chỉ sửa code cho đúng KB đang có → mục 12 ghi `FIX-<n>: KHÔNG CẦN - <lý do>`. Dòng `FIX-<n> (OPEN)` thành `FIX-<n> (FIXED)`, **bạn (Lead) viết bài học** (mục 5), cập nhật `Deploy notes` (TASK.md mục 9; PR đã có thì `gh pr edit --body-file`) nếu fix thêm việc trước / sau deploy, `agent-db.sh down`, push lại **cùng branch** bằng `git push --force-with-lease` (commit đã squash về 1). |
 
 ## 4b. Fix nhanh (fix NHỎ)
 1. S3: dev sửa đúng chỗ user nêu + chỗ cùng chữ / cùng nhãn tìm được bằng grep trong vùng của task. Không tìm nguyên nhân 3 ý, không Architect duyệt.
@@ -68,7 +68,7 @@ Ghi kết luận vào TASK.md dưới dòng `FIX-<n>`. Dev chỉ sửa khi có `
 4. S6: như bảng mục 4, `- Bài học: KHÔNG CÓ`.
 5. Dev hoặc reviewer thấy phải đổi logic / điều kiện / dữ liệu, hoặc Security Critical/High → nâng lên THƯỜNG, sửa dòng `FIX-<n> loại`, quay lại mục 3.
 
-Commit **1 lần** ở S6: `pool.py commit <task-id> all "fix <mô tả ngắn>"` → squash vào commit sẵn có của task (giữ message gốc), branch luôn 1 commit.
+Commit **1 lần** ở S6: `pool.py commit <task-id> all "fix <short English description>"` → squash vào commit sẵn có của task (giữ message gốc), branch luôn 1 commit.
 
 ## 5. Bài học (fix THƯỜNG / SAI YÊU CẦU: bắt buộc, `- Bài học: YES`)
 **Lead viết** vào `LESSONS_PATH` (theo `task.md` mục 11), lấy từ 3 ý của dev + lớp thủng. Bug user tìm ra sau khi team báo xong = lưới của team thủng, luôn có bài học. Mỗi bài đủ 4 dòng:
@@ -80,4 +80,4 @@ Commit **1 lần** ở S6: `pool.py commit <task-id> all "fix <mô tả ngắn>"
 Bài học được dùng lại: Scout chép bài `Active` liên quan vào `CONTEXT.md` của task sau, code-reviewer đối chiếu diff với các bài đó.
 
 ## 6. Báo cáo cho user
-Fix NHỎ, ≤ 4 dòng: đã sửa gì, file, kết quả test + review, branch đã push. Loại khác, ≤ 8 dòng: nguyên nhân gốc, vì sao lọt (lớp nào thủng), đã vá lớp đó thế nào, file đã sửa, chỗ cùng lỗi ngoài vùng task (nếu có), test mới + kết quả, kết quả review, branch đã push. Không tự merge.
+Fix NHỎ, ≤ 4 dòng: đã sửa gì, file, kết quả test + review, branch đã push. Loại khác, ≤ 8 dòng: nguyên nhân gốc, vì sao lọt (lớp nào thủng), đã vá lớp đó thế nào, file đã sửa, chỗ cùng lỗi ngoài vùng task (nếu có), test mới + kết quả, kết quả review, branch đã push. Có việc trước / sau deploy thì thêm khối `Deploy notes`. Không tự merge.

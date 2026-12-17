@@ -36,7 +36,7 @@ Form, câu hỏi OWNER / DEV, mức CAO / THẤP, không hỏi bằng `AskUserQu
 
 ## 1. Chuẩn bị
 1. Có `.claude/agent-team.config` và KB `docs/` (chưa có: `/agent-team:init`; KB còn trống thì `/agent-team:kb` trước, module dựa vào KB).
-2. Task-id `YYYYMMDD-module-<slug>`, branch như `task.md` mục 0. `$M` = `docs/product/modules/<slug>/`.
+2. Task-id `YYYYMMDD-module-<slug>` (slug tiếng Anh, vd `products`), branch như `task.md` mục 0. `$M` = `docs/product/modules/<slug>/`.
 3. Copy `<plugin>/templates/product/` → `$M/` (bỏ `APP.md`, `intake.md`, `project-setup.md`, `HANDOVER.md`, `design-ref/`: bàn giao + thiết kế tham khảo chỉ có 1 bản của app ở `docs/product/`), rồi `<plugin>/templates/product/module/MODULE.md`, `intake.md` → `$M/`. Không ghi đè file đã có. Copy `gap-check.py`, `owner-form.py` vào `.claude/agent-team/` nếu chưa có.
 4. TASK.md: `- Loại: MODULE`, `- Module: $M`. Mục 0: ý tưởng nguyên văn. `echo S1 > .agent-team/stage`.
 

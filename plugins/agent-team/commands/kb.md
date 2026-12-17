@@ -11,7 +11,7 @@ Bạn là **Team Lead** dựng Knowledge Base (KB) từ code có sẵn. Tham s�
 - `<tên module>` hoặc `<mảng>` = đọc lại đúng phần đó (code đổi, KB cũ), cập nhật `verified-at`.
 
 Không hỏi user. Không commit (để user xem). Không đụng code.
-**Chạy dưới fleet** (`echo $FLEET_TASK_ID` có giá trị): xong mục 5 thì commit mọi file của init + KB trên nhánh đang đứng, push, tạo PR như `task.md` mục 9 (máy khác kéo KB về), ghi url vào `.agent-team/pr`.
+**Chạy dưới fleet** (`echo $FLEET_TASK_ID` có giá trị): xong mục 5 thì commit mọi file của init + KB trên nhánh đang đứng, push, tạo PR như `task.md` mục 9 (commit + PR viết bằng tiếng Anh) (máy khác kéo KB về), ghi url vào `.agent-team/pr`.
 
 ## 0. Điều kiện
 1. Có `.claude/agent-team.config` và `docs/` (chưa có → chạy `/agent-team:init` trước). Có `.agent-team/stage` (đang có task) → dừng: Scout bị hook chặn ghi KB khi có task. Báo user đóng task hoặc xoá stage rồi chạy lại.
@@ -44,6 +44,15 @@ Gọi `agent-team:scout` mảng **Tổng hợp nghiệp vụ**: sở hữu `doma
 2. File nào còn `THIEU`: gọi lại **đúng Scout phụ trách file đó** với lý do thiếu (chưa có `verified-at`, nguồn `file:dòng` sai, `CŨ`, mã `BR-`/`P-`/`F-` trỏ tới không có, ô ma trận trống, chỉ mục hàm thiếu / thừa so với graph...). Tối đa 2 vòng.
 3. Hết 2 vòng vẫn `THIEU`: **không giấu**. Liệt kê file, lý do (vd "module X quá lớn, mới đọc 3/12 service"), và việc cần làm tiếp (chạy lại `/agent-team:kb <module>`).
 4. Lệnh lint/format Scout báo → điền `LINT_CMD`, `FORMAT_CMD` trong config nếu đang trống.
+
+## 4b. Skill riêng của dự án (`BE_SKILLS`, `FE_SKILLS`)
+Chỉ làm khi chạy không có argument, hoặc argument là mảng quy chuẩn.
+1. Key đã có tên → giữ nguyên, không sửa skill có sẵn. `.claude/skills/<tên>/SKILL.md` không có → báo user.
+2. Key trống (hoặc config cũ chưa có key) → xem `.claude/skills/*/SKILL.md`: có skill viết code BE / FE của dự án thì điền tên vào config.
+3. Không có → tạo từ `templates/skills/backend|frontend/SKILL.md` của plugin, **mỗi stack 1 skill** (vd Rails + PHP → `rails-backend`, `php-backend`), không có FE thì bỏ FE:
+   - Gọi `agent-team:scout` (hook chỉ cho ghi trong `docs/`) đọc code thật, **trả nội dung về cho bạn**: khung đã điền, mỗi dòng có `file:dòng`, mục không có gì thì bỏ, không chép quy tắc chung hay `BE-n` / `FE-n`.
+   - Bạn ghi `.claude/skills/<stack>-backend|frontend/SKILL.md` (`name` trùng tên thư mục, không còn `TODO` / `<...>`), rồi điền tên vào config.
+4. Báo user: skill nào mới tạo, cần đọc lại. Worktree của task chỉ thấy skill đã commit; skill mới tạo cần mở phiên mới để tool `Skill` nhận.
 
 ## 5. Ghi tình trạng và báo cáo
 - Cập nhật `docs/README.md` (Lead được ghi) thêm mục `## Tình trạng KB` : ngày, commit, bảng "đã quét / chưa quét" gộp từ các Scout, file còn `THIEU`.

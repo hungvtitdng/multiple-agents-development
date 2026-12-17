@@ -53,7 +53,7 @@ Gộp lỗi trùng, đánh mã `A-n`, xếp theo mức. Điền bảng Điểm (
 | `SKILL` | bạn | Sửa `.claude/skills/`, `.claude/agents/`, `.claude/commands/`, `CLAUDE.md` theo cách sửa đã duyệt; mỗi file 1 dòng báo user |
 | `CODE` | không ai | Ghi 1 dòng Backlog: `/agent-team:task "<A-n>: <cách sửa> (<file:dòng>)"`, loại task ước lượng (NHỎ / VỪA / LỚN) |
 
-Xong mỗi dòng → `Trạng thái: FIXED` (CODE: `BACKLOG`). Điền cột Sau của bảng Điểm. Commit `[lead] audit-<ngày>: <mô tả>` một dòng. Đổi quy trình / lệnh / env → ghi `release-notes.md`. `Bước: DONE`.
+Xong mỗi dòng → `Trạng thái: FIXED` (CODE: `BACKLOG`). Điền cột Sau của bảng Điểm. Commit `[lead] audit-<ngày>: <English description>` một dòng. Đổi quy trình / lệnh / env → ghi mục `Deploy notes` trong báo cáo cuối. `Bước: DONE`.
 
 ## 7. Báo cáo
 Dòng đầu: điểm Trước → Sau từng làn, làn nào còn KHÔNG ĐẠT. Rồi tối đa 5 mục mỗi nhóm: lỗi Critical / High còn lại, file KB / quy chuẩn / skill đã sửa, số dòng Backlog. Cuối cùng đúng 1 việc user làm tiếp (≤ 2 phút), thường là chạy dòng Backlog đầu tiên.

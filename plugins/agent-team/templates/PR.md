@@ -1,20 +1,26 @@
-Author: <tên ở dòng `Người phụ trách:` của yêu cầu gốc; không có dòng đó thì bỏ dòng Author>
-Thẻ: <mã thẻ>
+Author: <name from the `Người phụ trách:` line of the original request; drop this line if there is none>
+Ticket: <ticket id>
 
-## Vấn đề
-- <việc này giải quyết vấn đề gì, cho ai (TASK.md mục 0b `Vì sao`)>
+## Problem
+- <what problem this solves and for whom (TASK.md section 0b `Vì sao`)>
 
-## Đã làm
-1. <thay đổi người dùng thấy được>
-- Không làm: <TASK.md mục 0b `Không làm`>
+## Changes
+1. <change the user can see>
+- Not included: <TASK.md section 0b `Không làm`>
 
-## Team tự quyết, cần xác minh
-| # | Điểm chưa rõ | Team đã chọn | Mức | Nếu sai thì |
+## Deploy notes
+| When | Step | Command | Safe to re-run | If skipped |
 |---|---|---|---|---|
-| 1 | | | Cao / Trung bình / Thấp | |
+| Before / After deploy | <migration, new env key (name only), one-off script, restart, infra setting> | `<command>` | Yes / No | <what breaks> |
+- Special notes: <order of steps, downtime, rollback>
 
-## Bằng chứng
-| AC | Kết quả | Bằng chứng |
+## Team decisions to verify
+| # | Unclear point | Team's choice | Level | If wrong |
+|---|---|---|---|---|
+| 1 | | | High / Medium / Low | |
+
+## Evidence
+| AC | Result | Evidence |
 |---|---|---|
-| AC-1 | PASS / FAIL / NOT RUN | <test, số test> |
-| Kiểm trước merge | <MERGE_NGAY / IT PASS> | |
+| AC-1 | PASS / FAIL / NOT RUN | <test, number of tests> |
+| Pre-merge check | <Ready to merge / Integration tests passed> | |

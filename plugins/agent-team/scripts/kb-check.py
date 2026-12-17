@@ -180,13 +180,19 @@ def refs(text, kinds):
     return {k: set(REF_RE[k].findall(text or "")) for k in kinds}
 
 
-def check_br(text):
+def has_source(root, line):
+    tasks = os.path.join(root, docs_dir(root), "agent-tasks")
+    return bool(CITE_RE.search(line) or TASK_RE.search(line)
+                or any(os.path.isdir(os.path.join(tasks, x)) for x in re.findall(r"\w[\w.-]*", line)))
+
+
+def check_br(root, text):
     why = []
     for cells in rows_of(text, "BR-"):
         low = " ".join(cells).lower()
         if not any(lb in low for lb in LABELS):
             why.append(f"{cells[0]} thiếu nhãn")
-        if not (CITE_RE.search(" ".join(cells)) or TASK_RE.search(" ".join(cells))):
+        if not has_source(root, " ".join(cells)):
             why.append(f"{cells[0]} thiếu nguồn file:dòng / task-id")
     return why
 
@@ -194,7 +200,7 @@ def check_br(text):
 RULE_FILES = {"docs/engineering/backend.md": "BE-", "docs/engineering/frontend.md": "FE-"}
 
 
-def check_rules(text, prefix):
+def check_rules(root, text, prefix):
     """Quy chuẩn BE- / FE-: có ít nhất 1 dòng, không trùng mã, đủ nhãn + nguồn, không còn dòng mẫu Example."""
     rows = rows_of(text, prefix)
     rows = [r for r in rows if re.match(rf"{prefix}\d+$", r[0])]
@@ -211,7 +217,7 @@ def check_rules(text, prefix):
             continue
         if not any(lb in low for lb in LABELS):
             why.append(f"{r[0]} thiếu nhãn")
-        if "planned" not in low and not (CITE_RE.search(" ".join(r)) or TASK_RE.search(" ".join(r))):
+        if "planned" not in low and not has_source(root, " ".join(r)):
             why.append(f"{r[0]} thiếu nguồn file:dòng / task-id")
     return why
 
@@ -244,7 +250,7 @@ def check_matrix(root, ids):
         if empty:
             why.append(f"{r[0]} ô trống / không rõ ✅ ❌: {', '.join(empty)}")
         line = " ".join(r)
-        if not (CITE_RE.search(line) or TASK_RE.search(line)):
+        if not has_source(root, line):
             why.append(f"{r[0]} thiếu nguồn policy file:dòng")
         for k, found in refs(line, ("C", "BR")).items():
             for x in sorted(found - ids[k]):
@@ -462,9 +468,9 @@ def check(root):
         if m and (old := stale(m.group(1), used)):
             why.append(f"CŨ: code đổi sau verified-at {m.group(1)}: {', '.join(sorted(set(old))[:5])}")
         if rel == "docs/business-rules.md" or re.match(r"docs/modules/[^/]+/README\.md$", rel):
-            why += check_br(text)[:5]
+            why += check_br(root, text)[:5]
         if rel in RULE_FILES:
-            why += check_rules(text, RULE_FILES[rel])[:5]
+            why += check_rules(root, text, RULE_FILES[rel])[:5]
         if rel.startswith(("docs/modules/", "docs/flows/")):
             for k, found in refs(text, ("BR", "P", "C", "F")).items():
                 why += [f"trỏ tới {x} không có trong KB tổng" for x in sorted(found - ids[k])][:5]

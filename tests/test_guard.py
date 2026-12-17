@@ -178,7 +178,7 @@ cases += [
     ("Tester sửa spec", "Write", {"file_path": "spec/a_spec.rb"}, "test-executor", zp, OK),
     ("Tester sửa .test.ts trong frontend", "Write", {"file_path": "frontend/src/a.test.ts"}, "test-executor", zp, OK),
     ("Tester sửa app", "Edit", {"file_path": "app/a.rb"}, "test-executor", zp, B),
-    ("dev sửa release-notes", "Edit", {"file_path": "release-notes.md"}, "backend-dev", zp, OK),
+    ("dev sửa README", "Edit", {"file_path": "README.md"}, "backend-dev", zp, OK),
     ("dev ghi spec bằng >", "Bash", {"command": "echo x > spec/a_spec.rb"}, "backend-dev", zp, B),
     ("Tester sed -i code", "Bash", {"command": "sed -i 's/a/b/' app/a.rb"}, "test-executor", zp, B),
     ("dev cat spec", "Bash", {"command": "cat spec/a_spec.rb"}, "backend-dev", zp, OK),
@@ -297,7 +297,7 @@ at_stage("S3", "dev sửa spec bị chặn", "Write", {"file_path": "spec/a_spec
 at_stage("S3", "agent không rõ role sửa spec bị chặn", "Write", {"file_path": "spec/a_spec.rb"}, None, B)
 at_stage("S3", "Bash ghi spec bằng >, không rõ role", "Bash", {"command": "echo x > spec/a_spec.rb"}, None, B)
 at_stage("S3", "Bash python ghi spec: vẫn qua Pre (Post sẽ hoàn tác)", "Bash", {"command": "python3 w.py"}, None, OK)
-at_stage("S3", "sửa release-notes", "Edit", {"file_path": "release-notes.md"}, None, OK)
+at_stage("S3", "sửa README", "Edit", {"file_path": "README.md"}, None, OK)
 at_stage("S4", "tester sửa spec", "Write", {"file_path": "spec/a_spec.rb"}, "test-executor", OK)
 at_stage("S4", "dev sửa app bị chặn", "Edit", {"file_path": "app/a.rb"}, "backend-dev", B)
 at_stage("S4", "không rõ role sửa app bị chặn", "Edit", {"file_path": "app/a.rb"}, None, B)
@@ -467,10 +467,28 @@ cr = make_repo()
 sh(cr, "git", "checkout", "-qb", "task/c1")
 os.makedirs(os.path.join(cr, ".claude"))
 open(os.path.join(cr, ".claude/agent-team.config"), "w").write('BE_PATHS="app"\n')
+open(os.path.join(cr, "pr_en.md"), "w").write("Author: Võ Hùng\n\n## Problem\n- Add a filter\n")
+open(os.path.join(cr, "pr_vi.md"), "w").write("## Problem\n- Thêm bộ lọc\n")
 commits = [
     ("commit đúng format", 'git commit -m "[backend-dev] T1: add validation"', OK),
     ("commit -am đúng format", 'git commit -am "[lead] T1: update stage"', OK),
-    ("commit thiếu role", 'git commit -m "add validation"', B),
+    ("commit gộp của task: task-id mô tả", 'git commit -m "20261217-t2 add validation"', OK),
+    ("commit tiếng Việt có dấu", 'git commit -m "20261217-t2 thêm bộ lọc"', B),
+    ("commit giữ chữ màn hình trong dấu `", "git commit -m '20261217-t2 rename `Đặt lịch` button'", OK),
+    ("tạo branch tiếng Việt: switch -c", 'git switch -c task/20261217-lọc-đơn', B),
+    ("tạo branch tiếng Việt: checkout -b", 'git checkout -b task/thêm', B),
+    ("tạo branch tiếng Anh", 'git switch -c task/20261217-order-filter', OK),
+    ("checkout file tên tiếng Việt: không chặn", 'git checkout -- "docs/tài-liệu.md"', OK),
+    ("tag tiếng Việt", 'git tag -a v1 -m "bản đầu"', B),
+    ("PR tiêu đề tiếng Việt", 'gh pr create --title "T1 thêm bộ lọc" --body "x"', B),
+    ("PR tiêu đề tiếng Việt dạng =", 'gh pr create --title="T1 thêm bộ lọc" --body "x"', B),
+    ("PR nội dung tiếng Việt", 'gh pr create --title "T1 add filter" --body "Đã làm"', B),
+    ("PR file nội dung tiếng Anh, tên người có dấu", 'gh pr create --title "T1 add filter" --body-file pr_en.md', OK),
+    ("PR file nội dung tiếng Việt", 'gh pr create --title "T1 add filter" --body-file pr_vi.md', B),
+    ("PR edit file nội dung tiếng Việt", 'gh pr edit 3 -F pr_vi.md', B),
+    ("PR file chưa có", 'gh pr create --title "T1 add filter" --body-file none.md', B),
+    ("gh pr view: không chặn", 'gh pr view --json url', OK),
+    ("commit thiếu task-id", 'git commit -m "add validation"', B),
     ("commit hai -m (có body)", 'git commit -m "[backend-dev] T1: add x" -m "body"', B),
     ("commit có trailer trong 1 dòng", 'git commit -m "[lead] T1: x Co-Authored-By: Claude"', B),
     ("commit --signoff", 'git commit -s -m "[lead] T1: x"', B),

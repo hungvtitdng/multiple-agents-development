@@ -80,8 +80,7 @@ Viết lại hệ thống cũ ───────────▶ C
 │   ├── catalog/         ← mặc định theo loại app (chung, quản lý nội bộ, đặt lịch) để bù ý owner không nghĩ tới
 │   └── templates/       ← TASK, SUMMARY, POST, CONTEXT, config, mục CLAUDE.md, kb/ (khung docs/), product/ (App Mode)
 ├── docs/design.md       ← thiết kế
-├── tests/
-└── release-notes.md
+└── tests/
 ```
 
 ## Đội hình (13 agent)
@@ -164,6 +163,21 @@ Skill chỉ chứa **nguyên tắc chung, không gắn framework**. Cách làm r
 | `code-review` | `docs/engineering/review-checklist.md` (mục "Mẫu tìm lỗi theo stack") |
 
 Agent đọc file của dự án trước; thiếu mẫu thì làm theo nguyên tắc chung và đề xuất bổ sung. Ví dụ nội dung cho dự án Rails + JS: `examples/rails-js/`.
+
+### Nhiều ngôn ngữ: base chung + skill riêng của dự án
+
+```
+Plugin:  agent backend-dev / frontend-dev   phần chung, mọi ngôn ngữ, cập nhật theo plugin
+            │  .claude/agent-team.config:  BE_SKILLS="rails-backend php-backend"  FE_SKILLS="react-frontend"
+            ▼
+Dự án:   .claude/skills/<tên>/SKILL.md      thứ tự làm, chỗ phải khai báo, lệnh, bẫy đã gặp
+            ▼
+         docs/engineering/backend.md        quy tắc BE-n (skill chỉ dẫn mã)
+```
+
+- Dev và `code-reviewer` nạp cùng skill khớp với code đang sửa. Config trống → chạy như cũ.
+- `init` / `kb` tìm skill có sẵn; chưa có thì tạo từ `templates/skills/` và điền từ code thật.
+- Mang sang dự án khác ngôn ngữ vẫn đúng → phần chung, không ghi vào skill dự án.
 
 ## Responsive + E2E trình duyệt (Playwright)
 
@@ -300,7 +314,8 @@ docs/
 | Mọi agent | Đọc/sửa `.env*`, `*.key`, `*.pem`, dump DB. `printenv`, `docker inspect`, `docker compose config` |
 | Mọi agent | Push vào main/master/develop, force push, xoá branch, `reset --hard`, `clean -f`. Push khi diff có secret |
 | Mọi agent | `db:migrate`, `db:drop`... không qua `agent-db-clone.sh` |
-| Project có agent-team | Commit không đúng một dòng `[role] task-id: mô tả`, có body/trailer (`Co-authored-by`, `Signed-off-by`), `--signoff` |
+| Project có agent-team | Branch, commit, tag, tiêu đề / nội dung PR có tiếng Việt có dấu |
+| Project có agent-team | Commit không đúng một dòng `<task-id> <English description>` (commit riêng của 1 role: `[role] <task-id>: <English description>`), có body/trailer (`Co-authored-by`, `Signed-off-by`), `--signoff` |
 | BA, Architect, TA, Test Design, Code Reviewer, Security, Scout | Sửa code; Bash ngoài danh sách đọc/test/lint; redirect, `tee`, `sed -i`, `--fix`. Chỉ ghi KB của mình |
 | backend-dev, frontend-dev, test-executor | Sửa file ngoài vùng của mình (`BE_PATHS`/`FE_PATHS`/`TEST_PATHS`, kèm `*_spec.*`, `*.test.*`, `__tests__/`) |
 | Mọi role (trừ Lead) | Ghi `docs/agent-tasks/` (TASK, board) trừ Scout ghi `CONTEXT.md`; ghi KB của role khác (xem bảng chủ ghi trong `docs/README.md`) |

@@ -49,7 +49,8 @@ KB_OWNERS = [
 PRODUCT_APP = "docs/product/APP.md"
 GAP_CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "gap-check.py")
 TRACE_CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "trace-check.py")
-COMMIT_MSG_RE = re.compile(r"^\[[a-z][a-z-]*\] [\w.-]+: \S.*$")
+VI_RE = re.compile(r"[\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u01b0\u0300-\u0323\u1ea0-\u1ef9]")
+COMMIT_MSG_RE = re.compile(r"^(\[[a-z][a-z-]*\] [\w.-]+:|[\w.-]*\d[\w.-]*) \S.*$")
 TRAILER_RE = re.compile(r"(?i)signed-off-by|co-authored-by|reviewed-by|generated-by|generated with")
 STAGE_WRITE_RE = re.compile(r">+\s*['\"]?\S*\.agent-team/stage")
 STAGE_VALUE_RE = re.compile(r"(?:echo|printf)\s+(?:-\w+\s+)*['\"]?(S[1-6])\b")
@@ -290,8 +291,44 @@ def git_target(tk, cwd):
     return d, (tk[i] if i < len(tk) else ""), tk[i + 1:]
 
 
+def check_english(text, what):
+    if VI_RE.search(re.sub(r"`[^`]*`", "", text)):
+        block(f"{what} phải viết bằng tiếng Anh (chữ trên màn hình cần giữ tiếng Việt thì đặt trong dấu `...`)")
+
+
+def check_git_names(sub, args):
+    """Tên branch, tag và message của merge / tag: tiếng Anh."""
+    for i, a in enumerate(args):
+        if (sub in ("branch", "tag", "push") and not a.startswith("-")) or a.startswith("--message=") or (
+                i and args[i - 1] in ("-b", "-B", "-c", "-C", "--create", "--orphan", "-m", "--message")):
+            check_english(a, f"git {sub}: tên branch / tag / message")
+
+
+def check_pr(cmd, cwd):
+    """gh pr create | edit: tiêu đề + nội dung tiếng Anh. Dòng `Author:` được giữ tên có dấu."""
+    if not find_root(cwd):
+        return
+    cur = cwd
+    for tk in parse(cmd):
+        if first_cmd(tk) == "cd" and len(tk) > 1:
+            cur = os.path.join(cur, os.path.expanduser(tk[1]))
+        if first_cmd(tk) != "gh" or "pr" not in tk or not {"create", "edit", "new"} & set(tk):
+            continue
+        args = [x for t in tk for x in (t.split("=", 1) if re.match(r"--(title|body|body-file)=", t) else [t])]
+        for k, v in zip(args, args[1:]):
+            if k in ("-t", "--title"):
+                check_english(v, "tiêu đề PR")
+            elif k in ("-b", "--body", "-F", "--body-file"):
+                if k in ("-F", "--body-file"):
+                    p = os.path.join(cur, os.path.expanduser(v))
+                    if not os.path.isfile(p):
+                        block(f"không đọc được nội dung PR '{v}': ghi file trước, rồi chạy `gh pr` bằng lệnh riêng")
+                    v = open(p, encoding="utf-8", errors="ignore").read()
+                check_english(re.sub(r"(?m)^Author:.*$", "", v), "nội dung PR")
+
+
 def check_commit_msg(args):
-    """Project có agent-team: commit đúng 1 dòng `[role] task-id: mô tả`, không trailer/chữ ký."""
+    """Project có agent-team: commit đúng 1 dòng `task-id mô tả` hoặc `[role] task-id: mô tả`, không trailer/chữ ký."""
     msgs, i = [], 0
     while i < len(args):
         a = args[i]
@@ -311,10 +348,11 @@ def check_commit_msg(args):
             msgs.append(a[2:])
         i += 1
     if len(msgs) != 1:
-        block("commit cần đúng 1 `-m \"[role] task-id: mô tả\"` (một dòng, không body)")
+        block("commit cần đúng 1 `-m \"<task-id> <English description>\"` (một dòng, không body)")
     m = msgs[0]
     if "\n" in m or TRAILER_RE.search(m) or not COMMIT_MSG_RE.match(m):
-        block("commit message phải một dòng `[role] task-id: mô tả`, không body, không Co-authored-by/Signed-off-by")
+        block("commit message phải một dòng `<task-id> <English description>` (hoặc `[role] <task-id>: <English description>`), không body, không Co-authored-by/Signed-off-by")
+    check_english(m, "commit message")
 
 
 LEAD_GIT = {"commit", "push", "merge", "rebase", "cherry-pick", "revert", "am", "pull", "tag", "worktree"}
@@ -346,6 +384,8 @@ def check_git(cmd, cwd, role=None):
         if role and sub in LEAD_GIT:
             block(f"git {sub}: chỉ Lead làm (agent sửa file xong báo danh sách file, Lead commit theo role)")
         _, branch = git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+        if sub in ("branch", "tag", "push", "switch", "checkout", "worktree", "merge") and find_root(hook_cwd):
+            check_git_names(sub, args)
 
         if sub == "push":
             root = find_root(cwd) or find_root(hook_cwd)
@@ -1763,6 +1803,7 @@ def main():
         check_db(cmd, cwd)
         check_shared_container(cmd, cwd)
         check_git(cmd, cwd, role)
+        check_pr(cmd, cwd)
         check_rm(cmd)
         if role in READONLY_ROLES:
             check_readonly_bash(cmd, role)

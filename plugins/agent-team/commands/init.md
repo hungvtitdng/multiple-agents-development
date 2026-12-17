@@ -20,6 +20,7 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
 2. **Nhận diện project** (chỉ đọc):
    - Stack BE/FE/test: Gemfile, package.json, thư mục spec/test
    - Lệnh lint/format đang có (rubocop, eslint, prettier, ruff...) → `LINT_CMD`, `FORMAT_CMD`
+   - Skill viết code có sẵn trong `.claude/skills/` của dự án → `BE_SKILLS`, `FE_SKILLS` (tên thư mục, nhiều stack thì nhiều tên). Chưa có → để trống, bước 7b tạo từ khung mẫu.
    - Thư mục migration → `MIGRATION_PATHS`; lệnh generator migration của framework (chạy trong container app) → `MIGRATION_GEN_CMD`. Không chắc → `TODO`.
    - Thư mục chứa hàm public dùng lại nhiều (service, repository, model, use-case; FE: api client, hooks, store) → `FUNCTION_INDEX_PATHS` (chỉ mục hàm `docs/functions/`, so với graph). Repo trống → để trống, Architect điền ở task dựng khung.
    - **E2E / responsive:** có `@playwright/test` trong package.json → `E2E_CMD="npx playwright test"`; lệnh chạy server app trong container → `APP_START_CMD`, cổng → `APP_PORT`; FE tách repo (SPA) → `E2E_FE_START_CMD`, `E2E_FE_URL`. Có CSS media query / framework responsive → `VIEWPORTS="375 768 1280"`, chỉ máy tính → `"1280"`. Không chắc → `TODO`. Chưa cài Playwright → báo user lệnh cài (không tự cài): `npm i -D @playwright/test && npx playwright install chromium`.
@@ -63,7 +64,7 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
    - **`CLONE_MODE=schema`: bạn (Lead) tự đánh giá dự án rồi điền, không chép bảng mẫu** (mặc định trong config mẫu là Laravel). Bảng dưới chỉ là gợi ý; giá trị thật lấy từ **bằng chứng trong repo**:
      1. Đọc: `Dockerfile` (`WORKDIR`, lệnh chạy), compose (service, volume, cổng), lock file có trong repo, `.gitignore` (thư mục sinh ra khi chạy: dependency, cache, build), file cấu hình DB (app đọc biến nào), cấu hình linter / test / watcher (tool nào quét cả thư mục).
      2. Điền 5 dòng của bảng cho đúng dự án này. Dự án lai (vd Laravel + Go worker) → gộp giá trị của từng phần. Trong bảng duyệt cấu hình (bước 3b) ghi **mỗi giá trị kèm nguồn** (`file:dòng`); không tìm ra bằng chứng → `TODO`, không đoán.
-     3. **Chạy thử sau khi user duyệt** (trước khi gọi agent): `pool.py side init-check` → `agent-db.sh up init-check` → `agent-db.sh test init-check` (và `e2e` nếu có `E2E_CMD`) → kiểm DB riêng `<DB_NAME>_init-check` có bảng, thư mục dependency của worktree là bản riêng, app lên đúng cổng → `agent-db.sh down init-check` + xoá worktree. Bước nào lỗi: sửa đúng key gây lỗi trong config, chạy lại, ghi vào `release-notes.md` giá trị đã đổi + vì sao.
+     3. **Chạy thử sau khi user duyệt** (trước khi gọi agent): `pool.py side init-check` → `agent-db.sh up init-check` → `agent-db.sh test init-check` (và `e2e` nếu có `E2E_CMD`) → kiểm DB riêng `<DB_NAME>_init-check` có bảng, thư mục dependency của worktree là bản riêng, app lên đúng cổng → `agent-db.sh down init-check` + xoá worktree. Bước nào lỗi: sửa đúng key gây lỗi trong config, chạy lại, báo user ở bước cuối giá trị đã đổi + vì sao.
      4. Về sau, task lỗi do cấu hình này (worktree thiếu dependency, ghi nhầm DB, trùng cổng, tool quét lẫn `.worktrees`): bạn sửa config ngay, báo user 1 dòng (key, cũ → mới, lý do), ghi bài học. Không phải chờ user duyệt lại (`CONFIG_APPROVED` chỉ duyệt lần đầu).
 
      Gợi ý theo stack:
@@ -82,7 +83,7 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
 5. **CLAUDE.md**: chưa có mục "## Agent Team" thì thêm nội dung `templates/claude-md-section.md` vào cuối. Không sửa phần khác.
 5a. **Vẽ sơ đồ trong báo cáo**: kiểm `mmdc --version` (Mermaid CLI). Chưa có → báo user lệnh cài `npm i -g @mermaid-js/mermaid-cli` (không tự cài). Không có thì task-<task-id>-report.html vẫn tạo được, sơ đồ hiện dạng văn bản.
 5b. **Code graph = Graphify (tùy chọn)**: hỏi user có muốn dùng không. Không → `USE_CODE_GRAPH=0`, bỏ qua.
-   - Có → kiểm `graphify --version`. Chưa có thì **không tự cài**, báo user lệnh cài trong `release-notes.md` của plugin (`uv tool install --python 3.11 graphifyy==<bản>`, tên gói 2 chữ y) và 2 biến `GRAPHIFY_BACKEND=none`, `GRAPHIFY_QUERY_LOG_DISABLE=1`.
+   - Có → kiểm `graphify --version`. Chưa có thì **không tự cài**, báo user lệnh cài (`uv tool install --python 3.11 graphifyy==0.9.112`, tên gói 2 chữ y) và 2 biến `GRAPHIFY_BACKEND=none`, `GRAPHIFY_QUERY_LOG_DISABLE=1`.
      1. Build lần đầu (chỉ đọc code, không gọi LLM): chạy `graphify update .` (nhiều repo: `graphify update <repo>` từng repo trong `REPOS`, rồi `graphify merge-graphs <repo>/graphify-out/graph.json ... --out graphify-out/merged-graph.json` ở repo chính). Chưa cài `graphify` → bỏ qua, báo ở cuối.
      2. Lỗi → báo user, không đoán. **Không chạy** `graphify install`, `graphify hook install`, `graphify claude install` (đụng hook guard), `graphify extract` (gọi LLM).
      3. Báo user: graph dựng bằng tree-sitter từ file đã commit, tới mức hàm, có `file:dòng`.
@@ -103,7 +104,7 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
    .claude/agent-team/e2e-template/
    e2e/.auth/
    ```
-   Commit: `.claude/agent-team.config` (config chung của team), `.claude/agent-team/templates/`, `.claude/settings.json`.
+   Commit: `.claude/agent-team.config` (config chung của team), `.claude/agent-team/templates/`, `.claude/settings.json`, `.claude/skills/` (worktree của task chỉ thấy skill đã commit).
    Tạo `.claude/agent-team.local.config` từ `templates/agent-team.local.config.example` (riêng máy này: `DEV_ID`, `MAX_PARALLEL`, `E2E_PORT_BASE`...).
 7. **Khung Knowledge Base `docs/`** trong repo chính (tên thư mục luôn là `docs` viết thường, vì guard so khớp phân biệt hoa thường):
    - `docs/` ở đây và mọi nơi = `DOCS_ROOT` trong config (mặc định `docs`; repo đã có `docs/` riêng của người khác thì hỏi user có muốn tách sang thư mục khác không, vd `kevin-docs`).
@@ -113,13 +114,12 @@ Thiết lập agent team cho project hiện tại. Liệt kê ngắn từng bư�
    - Project đã có tài liệu nghiệp vụ nơi khác → đọc làm nguồn, không tự di chuyển hay ghi đè.
 7b. **Dự án có sẵn code và không có `--skip-kb` → dựng KB ngay, đọc sâu logic (không chỉ liệt kê thư mục):**
    1. Copy `scripts/kb-check.py` → `.claude/agent-team/kb-check.py` (chmod +x).
-   2. **Đọc `<thư mục plugin>/commands/kb.md` rồi làm đúng quy trình trong đó** (mục 1-5): Bản đồ → nhiều Scout song song theo mảng (module, kiến trúc/API/DB, frontend, quy chuẩn/test) → Scout tổng hợp nghiệp vụ → `kb-check.py` và gọi lại Scout cho file còn `THIEU` (tối đa 2 vòng). Thư mục plugin lấy ở bước 1.
+   2. **Đọc `<thư mục plugin>/commands/kb.md` rồi làm đúng quy trình trong đó** (mục 1-5, gồm 4b tạo skill riêng của dự án): Bản đồ → nhiều Scout song song theo mảng (module, kiến trúc/API/DB, frontend, quy chuẩn/test) → Scout tổng hợp nghiệp vụ → `kb-check.py` và gọi lại Scout cho file còn `THIEU` (tối đa 2 vòng). Thư mục plugin lấy ở bước 1.
    3. Mọi mục gắn nhãn (`Observed`/`Unverified`/`Assumption`), có `file:dòng` và `verified-at: <commit>`. Business rule suy từ code không bao giờ là Confirmed.
    4. Lệnh lint/format Scout báo → điền `LINT_CMD`, `FORMAT_CMD` nếu bước 2 chưa nhận diện được.
    5. **Không có lối thoát "quá dài thì bỏ qua".** Chưa đọc hết thì ghi rõ trong `docs/README.md` mục "Tình trạng KB" (đã quét / chưa quét / vì sao) và báo user chạy `/agent-team:kb <module>` để làm tiếp.
    6. Dự án mới (chưa có code): bỏ qua bước này, chỉ giữ khung. Quy chuẩn code đặt ở A0-A2 của `/agent-team:app` (từ `project-setup.md` mục 6), trước khi viết kiến trúc. Làm app từ ý tưởng: `/agent-team:app <ý tưởng>` (tự copy `templates/product/` → `docs/product/`).
-8. **Ghi `release-notes.md`** (tạo nếu chưa có), mục `Release notes - DD/MM/YYYY`: đã cài agent team, file nào được thêm, key mới (`LINT_CMD`, `FORMAT_CMD`, `COST_TIER`, `LESSONS_PATH`, `FUNCTION_INDEX_PATHS`).
-9. Báo user: danh sách file đã tạo/sửa, các `TODO` cần điền, kết quả `kb-check.py` (đạt/tổng), phần KB chưa quét và còn `Unverified`. **Không commit**, để user xem trước. Cuối cùng in **"Bước tiếp"** theo đúng trường hợp của dự án này (3-4 dòng đánh số, dòng 1 làm được ngay; đầy đủ ở README plugin mục "Bắt đầu"):
+8. Báo user: danh sách file đã tạo/sửa, key mới trong config, các `TODO` cần điền, kết quả `kb-check.py` (đạt/tổng), phần KB chưa quét và còn `Unverified`. **Không commit**, để user xem trước. Cuối cùng in **"Bước tiếp"** theo đúng trường hợp của dự án này (3-4 dòng đánh số, dòng 1 làm được ngay; đầy đủ ở README plugin mục "Bắt đầu"):
    - Dự án mới: (1) dev điền `docs/product/project-setup.md` (2) gom logo / màu / app tham khảo vào `docs/product/design-ref/` (3) `/agent-team:app "<ý tưởng>"`.
    - Có code sẵn: (1) đọc lướt `docs/`, sửa chỗ KB hiểu sai (2) còn `THIEU` → `/agent-team:kb` (3) `/agent-team:audit` 1 lần (4) `/agent-team:task "<việc>"` hoặc `/agent-team:module "<tính năng lớn>"`.
    - Có `docs/legacy/` (viết lại hệ thống cũ): như dự án mới, `/agent-team:app` tự dùng `docs/legacy/`.

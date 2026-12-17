@@ -68,6 +68,9 @@ check("migration thêm bảng -> merge ngay", case((("db/migrate/1_add.txt", "cr
 check("migration xoá cột -> cần IT", case((("db/migrate/2_rm.txt", "remove_column :x, :y\n"),)), ("CAN_IT", "0"))
 far = (("lib/x/far.txt", "x\n"),)
 check("cùng module (mã task trên nhánh đích) -> cần IT", case(far, branch="task/20261203-m1-t2", msg="20261203-m1-t1: API"), ("CAN_IT", "0"))
+check("cùng module, mã không có ngày -> cần IT", case((("lib/z/a.txt", "x\n"),), branch="task/m1-t2", msg="m1-t1 API"), ("CAN_IT", "0"))
+check("module khác, mã không có ngày -> merge ngay", case((("lib/z2/a.txt", "x\n"),), branch="task/m1-t4", msg="m11-t1 API"), ("MERGE_NGAY", "0"))
+check("cùng module, nhãn có slug -> cần IT", case((("lib/z3/a.txt", "x\n"),), branch="task/m-san-pham-t2", msg="m-san-pham-t1 API"), ("CAN_IT", "0"))
 check("module khác -> merge ngay", case((("lib/x/far2.txt", "x\n"),), branch="task/20261203-m1-t3", msg="20261203-m2-t1: API"), ("MERGE_NGAY", "0"))
 check("fleet: thẻ cùng module (nhãn M-1/T-n ở tiêu đề PR trên nhánh đích) -> cần IT",
       case((("lib/y/far.txt", "x\n"),), branch="task/LP-9-dang-nhap", msg="LP-4: M-1/T-1 Auth API", env={"FLEET_MODULE": "M-1"}), ("CAN_IT", "0"))

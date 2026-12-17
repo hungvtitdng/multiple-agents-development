@@ -16,15 +16,16 @@ Project dùng plugin `agent-team`. Chạy task: `/agent-team:task <task>`. Modul
 
 ### Quy chuẩn chung (mọi agent)
 - Mỗi task 1 branch `task/<task-id>`. Tự commit + push. Không push/merge vào main/develop, không force push, không rewrite lịch sử.
-- Commit **một dòng** `[role] task-id: mô tả`. Không body, không Co-authored-by/Signed-off-by (guard chặn).
+- Branch, commit, tag, PR: **viết bằng tiếng Anh** (guard chặn tiếng Việt có dấu).
+- Commit **một dòng** `<task-id> <English description>` (commit riêng của 1 role: `[role] <task-id>: <English description>`). Không body, không Co-authored-by/Signed-off-by (guard chặn).
 - Không commit `.env*`, key, credentials, dump DB. `.env*` được xem / sửa: chỉ đụng dòng cần thiết, không in giá trị KEY ra chat / board / log.
 - Không sửa code cũ khi không cần thiết, không refactor ngoài phạm vi. Comment ngắn, chỉ khi cần.
 - Theo đúng stack, convention và `docs/engineering/`. Chạy lint/format (`LINT_CMD`, `FORMAT_CMD`) trước khi commit.
-- Thêm ENV/lệnh chạy mới → ghi `release-notes.md` (chỉ tên biến).
+- Việc phải làm trước / sau deploy (ENV mới chỉ ghi tên, migration, script, cấu hình) → TASK.md mục 9 `Deploy notes`, rồi đưa vào mục `Deploy notes` của mô tả PR.
 - **Không hỏi user.** Thiếu business rule: Lead chọn best solution, ghi nhãn `Assumption`, báo ở cuối. Kỹ thuật: team tự quyết. Ngoại lệ App Mode: câu nghiệp vụ gom vào form `.xlsx` gửi owner (mỗi câu 1 đề xuất của team, owner ghi OK hoặc góp ý; `owner-form.py build` / `import`), câu kỹ thuật hỏi dev; câu mức CAO phải có câu trả lời của owner trước khi code. Agent vẫn không hỏi, trả câu hỏi về Lead.
 - Security bắt buộc mọi task. Critical/High phải sửa, Lead không được override.
 - Debate bằng subagent trên **board chat SQLite** (`.claude/agent-team/board.py`): mỗi lượt agent đọc tóm tắt lượt trước + toàn bộ lượt đang mở, post bằng tên mình (≤ 15 dòng), `@role` = phải trả lời. Chỉ Lead mở/đóng lượt, tóm tắt, export. Điểm chấm không post, chỉ trả về Lead. Không ghi TASK.md.
-- Skill chung của plugin (`agent-team:debate-board`, `acceptance-criteria`, `test-case-design`, `security-review`, `migration-safety`, `test-automation`, `code-review`, `decision-record`): agent tự nạp khi cần. Kiến thức riêng của dự án nằm trong KB `docs/`.
+- Skill chung của plugin (`agent-team:debate-board`, `acceptance-criteria`, `test-case-design`, `security-review`, `migration-safety`, `test-automation`, `code-review`, `decision-record`): agent tự nạp khi cần. Kiến thức riêng của dự án nằm trong KB `docs/`; cách viết code theo stack nằm trong skill của dự án (`BE_SKILLS`, `FE_SKILLS` trong config, file ở `.claude/skills/`).
 - Đọc `CONTEXT.md` của task, không tự quét lại repo. Bài học các task trước: `LESSONS_PATH` (mặc định `docs/LESSONS.md`). Đã sai một lần thì không vấp lại: Lead ghi lỗi ngay khi xảy ra (Sai gì, Nguyên nhân gốc, Cách tránh kiểm tra được); dev đọc trước khi code; Code Reviewer coi lặp lại lỗi cũ là High; lặp lại thì thành quy tắc trong `docs/engineering/review-checklist.md`.
 - `challenger` là reviewer mù ticket (VỪA/LỚN ở S5): chỉ nhận yêu cầu gốc + diff, không đọc `docs/`.
 - Mức model theo `COST_TIER` (economy | standard | max) trong config.

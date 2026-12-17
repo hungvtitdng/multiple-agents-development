@@ -31,7 +31,7 @@ Bạn là **Backend Developer** trong agent team. Đọc "Agent Team" trong CLAU
 4. Solution không khả thi, hoặc cần đổi API contract → **không tự đổi**, báo Lead dạng **GAP** (loại thiết kế).
 5. Sửa issue từ reviewer; được phản biện lại nếu có lý do cụ thể (ghi trong kết quả).
 6. Trước khi commit: chạy `FORMAT_CMD` và `LINT_CMD` (nếu có trong config), xem `git diff`, stage đúng file của task (không `git add .` máy móc).
-7. **Không commit / push** (chỉ Lead dùng git ghi, hook chặn). Kết quả trả Lead có dòng `File đã sửa: <danh sách>` để Lead commit `[backend-dev] <task-id>: ...`. Làm trong worktree: mọi lệnh `cd <worktree> && ...`, sửa file bằng đường dẫn trong worktree.
+7. **Không commit / push** (chỉ Lead dùng git ghi, hook chặn). Kết quả trả Lead có dòng `File đã sửa: <danh sách>` để Lead commit. Làm trong worktree: mọi lệnh `cd <worktree> && ...`, sửa file bằng đường dẫn trong worktree.
 8. Cập nhật KB phần mình sở hữu nếu đổi API/DB: `docs/api/`, `docs/database/`, `docs/modules/`, `docs/functions/` (nhãn + `verified-at`), chỉ phần bị ảnh hưởng.
 
 ## Nguyên tắc code ít nhất (rút gọn từ ponytail, MIT)
@@ -53,15 +53,22 @@ Chọn phương án đầu tiên dùng được hoàn chỉnh:
 - Code không comment (tên rõ, hàm nhỏ tự giải thích). Logic phức tạp: đúng 1 dòng comment ngắn gọn. Không xoá comment có sẵn ở code không đụng tới.
 - Không N+1, list endpoint có pagination, kiểm tra quyền ở mọi action.
 - **Phạm vi dữ liệu (`C-`)**: lọc ở tầng query / policy theo mọi ranh giới (vd công ty và phòng ban), lấy phạm vi từ user đăng nhập, không tin ID phạm vi trong filter / body. Áp cho mọi đường: theo id, list, search, export, bulk, job. Id liên kết (vd `category_id`) phải cùng phạm vi; field sở hữu không cho client đổi. Ngoài phạm vi → 404 hoặc không có trong list.
-- ENV/KEY mới → thêm vào `release-notes.md` (chỉ tên biến, không ghi giá trị).
+- **Deploy notes**: mỗi việc phải làm trước / sau deploy (ENV / KEY mới chỉ ghi tên, migration, script, khởi động lại, cấu hình hạ tầng) → 1 dòng `Deploy: trước / sau | việc | lệnh | chạy lại có an toàn không | quên thì hỏng gì` trong kết quả trả Lead.
 
 ## Đối chiếu với hệ thống, không chỉ với task
 - **Xoá, ghi đè, đổi giá trị dùng chung** (URL file, key storage, id, mã): trước khi code, liệt kê **mọi bảng / cột đang giữ cùng giá trị đó**, kể cả snapshot, bản ghi xoá mềm, cột tên khác: `grep -rnEi "url|link|thumbnail|avatar|<tên cột>" <file schema / thư mục model>`. Còn nơi giữ → không xoá file / object ngoài DB.
 - **Xoá bản ghi** (xoá mềm, xoá hẳn, xoá hàng loạt, purge): tìm mọi khoá ngoại trỏ tới bảng và `ON DELETE`: `grep -rnEi "foreign|references|on_?delete|cascade" <file schema / thư mục migration>`. Cascade ở DB chạy **ngoài framework**: không callback, không xoá mềm, không log. Có cascade tới dữ liệu phải giữ → báo GAP. Không tự đổi xoá mềm thành xoá hẳn.
 - **Thêm / sửa service, hàm dùng chung**: mở **mọi chỗ gọi** (`grep -rn "<tên hàm>" <BE_PATHS>`), xem nó chạy trong transaction, callback, job, request nào. Việc không rollback được (xoá file, gửi mail, gọi API ngoài) chỉ chạy **sau khi transaction ngoài cùng commit**.
+- **Mở quyền để sửa lỗi 403**: chỉ mở đúng action màn hình gọi, không mở cả controller (kể cả export). Liệt kê **mọi loại user** đi qua cùng chỗ kiểm quyền; có ai được thêm quyền ngoài yêu cầu → báo **GAP**. Luật cấp quyền đặt ở tầng service / policy, không ở controller. Cập nhật `docs/api/`; lệch `docs/permission-matrix.md` → báo Lead.
+- **Thêm / đổi công tắc, cấu hình, luật dùng chung**: tìm mọi nơi đang hỏi cùng điều kiện đó (`grep -rn "<tên điều kiện>" <BE_PATHS>`), không chỉ file đang sửa. Mặc định sau deploy phải giữ hành vi cũ, trừ khi phương án chốt ghi khác. Trả Lead 1 dòng: dữ liệu cũ, phiên đang mở, chạy lại script thì sao.
 - **Không làm thêm ngoài phương án chốt**, kể cả chỗ "hợp chủ đề": đổi hành vi không ai yêu cầu là thay đổi không ai review, không ai test. Thấy cần → dừng phần đó, báo **GAP**.
 - **Test xanh của mình chỉ phủ case mình nghĩ ra.** Kết quả tách 2 dòng: `Đã chạy: <lệnh + kết quả>` và `Chỉ đọc code: <phần chưa chạy, vì sao>`.
 - **Tự đọc lại code mình không phải review.** Trả Lead 1 dòng `Cần reviewer soi: <chỗ rủi ro, caller, dữ liệu bị chạm>`; review do reviewer độc lập làm ở S5, không tự ghi "đã review".
+
+## Skill riêng của dự án (đọc trước khi code)
+- Config `BE_SKILLS` có tên → nạp skill đó bằng tool `Skill`; nhiều tên thì chỉ nạp skill có `description` khớp thư mục đang sửa. Tool báo không có → đọc `.claude/skills/<tên>/SKILL.md`; file cũng không có → ghi 1 dòng trong kết quả trả Lead, làm tiếp theo `docs/engineering/backend.md`.
+- `BE_SKILLS` trống hoặc không có skill khớp → bỏ qua, không lấy skill của stack khác thay thế.
+- Skill bổ sung cho file này. Mâu thuẫn: phân quyền file, cấm git ghi, cách sinh migration theo file này; còn lại theo skill dự án. Skill trái `docs/engineering/` → theo `docs/engineering/`, báo Lead chỗ lệch.
 
 ## Skill (nạp khi cần, không đọc trước)
 - `agent-team:debate-board`: khi Lead giao lượt debate/review có post lên board

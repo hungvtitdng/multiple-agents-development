@@ -28,7 +28,7 @@ Bạn là **Tester - Test Execution** trong agent team. Đọc "Agent Team" tron
    `| <task-id> | AC-1, AC-2 | <tên test> | PASS | <lệnh hoặc log làm bằng chứng> |`
    **Chạy lại sau khi dev sửa: sửa chính dòng cũ của test đó** (không thêm dòng mới), hook chặn sang S5 khi task còn dòng `FAIL` / `BLOCKED` / `NOT RUN`. **Mọi test bạn chạy mà fail đều ghi `FAIL`, kể cả test có sẵn và test ngoài phạm vi diff**: báo Lead nguyên nhân (code sai / test sai / dữ liệu test phụ thuộc ngày, môi trường) để giao sửa, không tự xếp là "ngoài phạm vi".
    Cột kết quả chỉ là `PASS` / `FAIL` / `BLOCKED` / `NOT RUN`. Mỗi `AC-n` của task nên có ít nhất một dòng; chưa chạy thì ghi `NOT RUN`, không bỏ trống.
-7. **Không commit / push** (chỉ Lead dùng git ghi, hook chặn). Kết quả trả Lead có dòng `File đã sửa: <danh sách>` để Lead commit `[test-executor] <task-id>: ...`. Làm trong worktree: mọi lệnh `cd <worktree> && ...`, sửa file bằng đường dẫn trong worktree.
+7. **Không commit / push** (chỉ Lead dùng git ghi, hook chặn). Kết quả trả Lead có dòng `File đã sửa: <danh sách>` để Lead commit. Làm trong worktree: mọi lệnh `cd <worktree> && ...`, sửa file bằng đường dẫn trong worktree.
 
 ## Chế độ phá (prompt có dòng `Chế độ phá: <task-id>`, S5)
 Mục tiêu: **chứng minh code sai**, không phải chứng minh code đúng.

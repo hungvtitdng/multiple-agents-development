@@ -11,7 +11,7 @@ Lead:
   fill            mở worktree cho task READY tới đủ MAX_PARALLEL (in việc Lead làm tiếp); module theo cột Ưu tiên (Cao / Thường / Thấp) rồi thứ tự bảng Module
                   chạy được cả khi đang IT (worktree tạo từ commit trước commit đang merge); merge-begin / merge-end tự gọi fill
   set <M-n/T-k> <RUNNING|GAP|FIX|BLOCKED|MERGE_WAIT> [--note ".."]
-  commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   agent xong: add file vùng của role + commit `[role] task-id: mô tả`, 1 dòng kết quả
+  commit <M-n/T-k | task-id> <role> "<mô tả>" [--set <STATE>]   agent xong: add file vùng của role + commit `[role] task-id: mô tả` (role `all`: `task-id mô tả`), 1 dòng kết quả
   merge-begin <M-n/T-k>    rebase branch task lên branch phiên, squash 1 commit, merge --ff-only; conflict → --abort, FIX
                            task không chạm code đã merge từ lúc nó bắt đầu (cùng điều kiện CAN_IT của merge-check) → bỏ IT, tự merge-end pass
   merge-end <M-n/T-k> pass|fail [--note ".."]   pass: xoá worktree + DONE; fail: lùi commit, FIX
@@ -113,6 +113,10 @@ def git(root, *args):
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
+def is_task_commit(subject, task_id):
+    return subject.startswith(f"{task_id} ") or f"] {task_id}:" in subject
+
+
 def squash_task(wdir, base, task_id):
     _, mb = git(wdir, "merge-base", "HEAD", base)
     code, shas = git(wdir, "rev-list", "--reverse", f"{mb}..HEAD")
@@ -120,10 +124,10 @@ def squash_task(wdir, base, task_id):
     if len(shas) <= 1:
         return ""
     _, subjects = git(wdir, "log", "--format=%s", f"{mb}..HEAD")
-    if any(f"] {task_id}:" not in x for x in subjects.splitlines()):
+    if any(not is_task_commit(x, task_id) for x in subjects.splitlines()):
         return f"không squash: {mb[:7]}..HEAD có commit của task khác"
     _, rows = git(wdir, "log", "--reverse", "--format=%H %s", f"{mb}..HEAD")
-    team = [x.split(" ", 1)[0] for x in rows.splitlines() if x.split(" ", 1)[-1].startswith("[team] ")]
+    team = [x.split(" ", 1)[0] for x in rows.splitlines() if x.split(" ", 1)[-1].startswith(("[team] ", f"{task_id} ")) and not VI_RE.search(x)]
     keep = team[0] if team else shas[-1]
     if not git(wdir, "diff", "--quiet", mb, "HEAD")[0]:
         die("task không còn thay đổi nào so với branch gốc: không squash")
@@ -434,8 +438,8 @@ def cmd_add(db, root, a):
     m = db.execute("SELECT state FROM pool_modules WHERE module=?", (mod,)).fetchone()
     if not m or m["state"] not in ("DESIGN", "SPLIT", "DONE"):
         die(f"{mod} chưa debate (`pool.py fill` hoặc `module {mod} --state DESIGN`): task chỉ thêm khi đang chia task, READY sau `--state SPLIT`")
-    if not re.match(r"^[\w.-]+$", a.task_id):
-        die("task-id chỉ gồm chữ, số, . _ - (dùng trong commit `[role] task-id: ...`)")
+    if not re.match(r"^[\w.-]+$", a.task_id, re.A):
+        die("task-id chỉ gồm chữ tiếng Anh không dấu, số, . _ - (dùng trong commit `[role] task-id: ...`)")
     for d in [x.strip() for x in (a.deps or "").split(",") if x.strip()]:
         if not LABEL_RE.match(d):
             die(f"phụ thuộc '{d}' phải dạng M-<n>/T-<k> (hoặc M-DB/T-<k>)")
@@ -618,6 +622,8 @@ def cmd_side(db, root, a):
         return
     if os.path.isdir(path):
         die(f"{rel} đã có: cd {rel}")
+    if not named and VI_RE.search(a.task_id):
+        die("task-id dùng làm tên branch: viết bằng tiếng Anh, không dấu")
     exclude_worktrees(root, wdir)
     remote = f"origin/{branch}"
     start = remote if named and not git(root, "rev-parse", "--verify", "-q", remote)[0] else a.base
@@ -995,7 +1001,8 @@ def gc_orphans(db, root):
 DESTRUCTIVE_RE = re.compile(r"(?i)\b(drop|remove|rename|change)[_a-z]*\b")
 TABLE_RE = re.compile(r"""(?i)(?:\b(?:create|change|drop|rename)_table|\b(?:add|remove|rename|change)_column|\badd_(?:index|reference|foreign_key)|Schema::\w+\(|\b(?:create|alter|drop)\s+table\s+(?:if\s+(?:not\s+)?exists\s+)?)[\s(]*[:'"`]?(\w+)""")
 IMPORT_RE = re.compile(r"^\s*(?:import|from|use|include|require|require_relative|require_once)\b|\brequire\(")
-MODULE_TASK_RE = re.compile(r"\d{8}-(m[a-z0-9]+)-t\d+")
+MODULE_TASK_RE = re.compile(r"(?<![\w-])(?:\d{8}-)?(m[a-z0-9-]+)-t\d+")
+VI_RE = re.compile(r"[\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u01b0\u0300-\u0323\u1ea0-\u1ef9]")
 MODULE_LABEL_RE = re.compile(r"\b(M-[A-Za-z0-9-]+)/T-\d+")
 COMMON_STEMS = ("index", "main", "__init__", "utils", "helpers", "types", "test")
 
@@ -1106,7 +1113,7 @@ def cmd_reconcile(db, root, a):
     for r in db.execute("SELECT * FROM pool WHERE state NOT IN ('DONE', 'WAIT', 'MERGING') AND branch IS NOT NULL").fetchall():
         if git(root, "merge-base", "--is-ancestor", r["branch"], "HEAD")[0]:
             continue
-        if not git(root, "log", "-1", "--format=%h", f"--grep={r['task_id']}:", "HEAD")[1].strip():
+        if not git(root, "log", "-1", "--format=%h", "-E", "--grep=^(\\[[a-z-]+\\] )?" + r["task_id"].replace(".", "\\.") + "[: ]", "HEAD")[1].strip():
             continue
         cleanup_task(root, r)
         if r["worktree"]:
@@ -1134,6 +1141,8 @@ def zone_of(root, rel):
 
 def cmd_commit(db, root, a):
     role, msg = a.role.strip().lower().split(":")[-1], " ".join(a.msg.split())
+    if VI_RE.search(a.task + msg):
+        die("task-id và mô tả commit phải viết bằng tiếng Anh (vd `pool.py commit RSU-123 all \"add order filter\"`)")
     r = row(db, a.task) if LABEL_RE.match(a.task) else None
     if a.set and not r:
         die("--set chỉ dùng với task trong pool (M-n/T-k)")
@@ -1149,7 +1158,8 @@ def cmd_commit(db, root, a):
     done = "không có file của role để commit"
     if take:
         git(wdir, "add", "--", *take)
-        code, err = git(wdir, "commit", "-q", "-m", f"[{'team' if role == 'all' else role}] {r['task_id'] if r else a.task}: {msg}", "--", *take)
+        tid = r["task_id"] if r else a.task
+        code, err = git(wdir, "commit", "-q", "-m", f"{tid} {msg}" if role == "all" else f"[{role}] {tid}: {msg}", "--", *take)
         if code:
             die(f"commit lỗi: {err[-300:]}")
         sq = squash_task(wdir, task_base(root, wdir), r["task_id"] if r else a.task)
@@ -1474,7 +1484,7 @@ def cmd_claim(db, root, a):
     text = open(p, encoding="utf-8").read()
     open(p, "w", encoding="utf-8").write(set_row(text, m, **{"Người chạy": me, "Trạng thái": "DESIGN", "Task-id": tid}))
     git(root, "add", real(root, APP_MD))
-    code, out = git(root, "commit", "-m", f"[lead] {tid}: nhận {m}")
+    code, out = git(root, "commit", "-m", f"[lead] {tid}: claim {m}")
     if code:
         die(f"commit lỗi: {out[:200]}")
     code, out = git(root, "push", "-u", "origin", br)
@@ -1507,7 +1517,7 @@ def cmd_sync(db, root, a):
     _, docs = git(root, "diff", "--name-only", f"HEAD...{ref}", "--", real(root, "docs") + "/")
     _, code_files = git(root, "diff", "--name-only", f"HEAD...{ref}", "--", ".", ":!" + real(root, "docs"))
     _, br = git(root, "rev-parse", "--abbrev-ref", "HEAD")
-    code, out = git(root, "merge", "--no-ff", "-m", f"[lead] {br.split('/', 1)[-1]}: đồng bộ {ref}", ref)
+    code, out = git(root, "merge", "--no-ff", "-m", f"[lead] {br.split('/', 1)[-1]}: sync {ref}", ref)
     if code:
         _, files = git(root, "diff", "--name-only", "--diff-filter=U")
         git(root, "merge", "--abort")
