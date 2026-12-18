@@ -1,7 +1,7 @@
 # Logic - <mã thẻ>: <tên việc>
 
-> Máy viết cho client đọc. Chỉ logic của task: không code, không tên file, không từ kỹ thuật, không mã nội bộ. Giới hạn kỹ thuật viết thành hậu quả với người dùng (thời gian, chi phí, giới hạn). Mỗi dòng 1 ý. Client comment trên thẻ → máy sửa file này, không trả lời bằng comment.
-> Luật viết: mỗi dòng / ô 1 việc hoặc 1 quy tắc, ≤ 15 chữ (không tính tên hàm, đường dẫn, lệnh). Viết việc phải làm, không kể diễn biến. Bỏ số liệu không làm đổi hành động, bỏ hậu quả hiển nhiên. Lý do chỉ ghi khi thiếu nó người đọc làm khác đi, ≤ 1 vế. Giữ đủ: con số, trạng thái, quyền, tên nhánh / lệnh phải chạy, mọi trường hợp đặc biệt. Cắt chữ, không cắt quy tắc.
+> Máy viết cho client đọc. Chỉ logic của task: không code, không tên file / hàm / bảng / cột / API, không từ kỹ thuật, không mã nội bộ. Giới hạn kỹ thuật viết thành hậu quả với người dùng (thời gian, chi phí, giới hạn). Mỗi dòng 1 ý. Client comment trên thẻ → máy sửa file này, không trả lời bằng comment.
+> Luật viết: mỗi dòng / ô 1 việc hoặc 1 quy tắc, ≤ 15 chữ. Viết việc phải làm, không kể diễn biến. Bỏ số liệu không làm đổi hành động, bỏ hậu quả hiển nhiên. Lý do chỉ ghi khi thiếu nó người đọc làm khác đi, ≤ 1 vế. Giữ đủ: con số, trạng thái, quyền, mọi trường hợp đặc biệt. Cắt chữ, không cắt quy tắc.
 
 ## Thay đổi lần này
 > Ghi đè mỗi lượt, chỉ ghi thay đổi của lượt này. Lần đầu: `Bản đầu tiên`.
@@ -21,7 +21,7 @@
 - Không làm:
 
 ## 2. Hiện tại đang chạy thế nào
-> Đọc từ KB (không đọc code), viết lại bằng lời nghiệp vụ. KB không ghi → hỏi ở mục 7. Việc mới: người dùng đang làm việc này bằng cách nào (làm tay, Excel, chưa làm) + phần có sẵn mà việc mới nối vào.
+> Lấy từ code, KB, dữ liệu đang chạy (`CONTEXT.md`), viết lại bằng lời nghiệp vụ. Code và KB nói khác nhau → hỏi ở mục 7. Việc mới: người dùng đang làm việc này bằng cách nào (làm tay, Excel, chưa làm) + phần có sẵn mà việc mới nối vào.
 
 -
 
@@ -48,7 +48,7 @@
 -
 
 ## 7. Cần client trả lời
-> Chỉ hỏi câu mà trả lời khác đi thì việc phải làm khác đi. Trả lời xong → chuyển thành quy tắc ở mục 4 / 5, xoá khỏi bảng này.
+> Chỉ hỏi câu mà trả lời khác đi thì việc phải làm khác đi, và code / KB không trả lời được. Trả lời xong → chuyển thành quy tắc ở mục 4 / 5, xoá khỏi bảng này.
 
 | # | Câu hỏi | Đề xuất của máy | Trả lời khác thì đổi gì |
 |---|---|---|---|

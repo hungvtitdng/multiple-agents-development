@@ -51,6 +51,8 @@ Viết lại hệ thống cũ ───────────▶ C
 
 **F. Nhiều ticket độc lập cùng lúc**: `/agent-team:tasks JR-001 JR-002 JR-003` (mỗi ticket 1 phiên Claude nền trong worktree riêng, tối đa `MAX_PARALLEL` cùng lúc; nguồn ticket khai ở `.claude/agent-team.local.config`; xem trạng thái: `/agent-team:tasks -s`).
 
+**G. Làm từ mã ticket, không dán nội dung**: `/agent-team:task JR-001` (cũng dùng được với `/agent-team:brainstorm`, `/agent-team:plan`). Không cờ: tự chọn nguồn theo config, có key Jira trong file secret của máy thì lấy từ Jira. Ép nguồn: `--jira JR-001` / `--git 45`. Ticket đã ghi sẵn logic chốt: `/agent-team:plan JR-001` viết plan thẳng từ ticket.
+
 **Lúc nào cũng dùng được:** xem tiến độ ở dòng trạng thái và `.agent-team/STATUS.md`; team không tự merge vào nhánh chính, không tự mở PR.
 
 ## Cấu trúc
@@ -69,8 +71,8 @@ Viết lại hệ thống cũ ───────────▶ C
 │   │   ├── tasks.md     ← /agent-team:tasks - chạy nhiều task độc lập, mỗi task 1 phiên nền
 │   │   ├── ask.md       ← /agent-team:ask    - hỏi về logic dự án, có dẫn nguồn
 │   │   ├── kb.md        ← /agent-team:kb     - dựng/làm đầy KB từ code (nhiều Scout, kiểm bằng kb-check)
-│   │   ├── brainstorm.md ← /agent-team:brainstorm - viết logic.md (nghiệp vụ, không code) của 1 task cho client góp ý
-│   │   ├── plan.md      ← /agent-team:plan  - viết plan.md cho dev từ logic.md đã chốt, chưa code
+│   │   ├── brainstorm.md ← /agent-team:brainstorm - đọc code, KB, schema + debate → logic.md (lời nghiệp vụ, không code) của 1 task cho client góp ý
+│   │   ├── plan.md      ← /agent-team:plan  - đọc code, KB, schema + debate → plan.md cho dev từ logic.md đã chốt, chưa code
 │   │   ├── logic.md     ← /agent-team:logic  - viết lại logic sản phẩm thành 1 file HTML cho client duyệt Đúng / Sai
 │   │   ├── audit.md     ← /agent-team:audit  - audit dự án cũ: cấu trúc, code, bảo mật, KB, skill → duyệt → sửa, lỗi code vào Backlog
 │   │   └── init.md      ← /agent-team:init   - cài cho 1 project, dựng KB

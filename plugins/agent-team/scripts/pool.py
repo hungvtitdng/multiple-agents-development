@@ -774,16 +774,48 @@ TICKET_DEFAULTS = {
 }
 
 
+def ticket_source(root):
+    return cfg(root, "TICKET_SOURCE", "").lower() or ("jira" if ticket_env(root).get("JIRA_TOKEN") else "")
+
+
 def ticket_cmds(root):
     """(lệnh lấy 1 ticket, lệnh liệt kê ticket của tôi): config ghi đè, không thì theo TICKET_SOURCE (có JIRA_TOKEN trong secret → jira)."""
-    src = cfg(root, "TICKET_SOURCE", "").lower() or ("jira" if "JIRA_TOKEN" in ticket_env(root) else "")
-    one, many = TICKET_DEFAULTS.get(src, ("", ""))
+    one, many = TICKET_DEFAULTS.get(ticket_source(root), ("", ""))
     return cfg(root, "TICKET_CMD", one), cfg(root, "TICKET_LIST_CMD", many)
+
+
+def ticket_file(root, t):
+    return os.path.join(root, ".agent-team", "tickets", f"{t}.md")
+
+
+def fetch_ticket(root, t, fetch):
+    r = subprocess.run(fetch.replace("{id}", shlex.quote(t)), shell=True, cwd=root, capture_output=True, text=True, env=ticket_env(root))
+    if r.returncode or not r.stdout.strip():
+        die(f"TICKET_CMD không lấy được {t}: {(r.stderr or 'không có nội dung').strip()[-200:]}")
+    os.makedirs(os.path.dirname(ticket_file(root, t)), exist_ok=True)
+    with open(ticket_file(root, t), "w", encoding="utf-8") as f:
+        f.write(r.stdout)
+
+
+def cmd_ticket(db, root, a):
+    m = re.search(r"/browse/([A-Za-z][A-Za-z0-9]*-\d+)|/(?:issues|pull)/(\d+)", a.id)
+    t = (m.group(1) or m.group(2)) if m else a.id
+    if not re.fullmatch(r"[\w.-]+", t):
+        die(f"mã ticket không hợp lệ: {a.id}")
+    src = "jira" if a.jira else "github" if a.git or "github.com/" in a.id else ""
+    if src == "jira" and not ticket_env(root).get("JIRA_TOKEN"):
+        die("--jira: điền JIRA_URL, JIRA_EMAIL, JIRA_TOKEN vào .claude/agent-team.secret")
+    fetch = TICKET_DEFAULTS[src][0] if src and src != ticket_source(root) else ticket_cmds(root)[0]
+    if not fetch:
+        die("chưa biết lấy ticket từ đâu: Jira → điền JIRA_URL, JIRA_EMAIL, JIRA_TOKEN vào .claude/agent-team.secret; "
+            "GitHub → thêm --git; nguồn khác → đặt TICKET_CMD trong .claude/agent-team.local.config")
+    fetch_ticket(root, t, fetch)
+    print(os.path.relpath(ticket_file(root, t), root))
 
 
 def cmd_batch(db, root, a):
     wdir = os.path.join(root, cfg(root, "WORKTREE_DIR", ".worktrees"))
-    ticket = lambda t: os.path.join(root, ".agent-team", "tickets", f"{t}.md")
+    ticket = lambda t: ticket_file(root, t)
     qf, pf = os.path.join(root, ".agent-team", "batch-queue"), os.path.join(root, ".agent-team", "batch.pid")
     read_queue = lambda: open(qf, encoding="utf-8").read().split() if os.path.isfile(qf) else []
     queue = read_queue()
@@ -803,12 +835,7 @@ def cmd_batch(db, root, a):
             return
     for t in a.ids:
         if not os.path.isfile(ticket(t)) and fetch:
-            r = subprocess.run(fetch.replace("{id}", shlex.quote(t)), shell=True, cwd=root, capture_output=True, text=True, env=ticket_env(root))
-            if r.returncode or not r.stdout.strip():
-                die(f"TICKET_CMD không lấy được {t}: {(r.stderr or 'không có nội dung').strip()[-200:]}")
-            os.makedirs(os.path.dirname(ticket(t)), exist_ok=True)
-            with open(ticket(t), "w", encoding="utf-8") as f:
-                f.write(r.stdout)
+            fetch_ticket(root, t, fetch)
         if not os.path.isfile(ticket(t)):
             die(f"thiếu nội dung ticket {os.path.relpath(ticket(t), root)}: điền key Jira vào .claude/agent-team.secret, "
                 f"hoặc ghi nguyên văn yêu cầu của {t} vào file này")
@@ -1849,6 +1876,8 @@ def main(argv=None):
     bt.add_argument("ids", nargs="*"), bt.add_argument("--base")
     bt.add_argument("--mine", action="store_true", help="lấy danh sách ticket bằng TICKET_LIST_CMD"), bt.add_argument("--dry", action="store_true", help="chỉ in danh sách, không mở phiên")
     bt.add_argument("--watch", action="store_true"), bt.add_argument("--interval", type=int, default=60)
+    tk = sp.add_parser("ticket", help="lấy nội dung 1 ticket về .agent-team/tickets/<mã>.md (không cờ: tự chọn nguồn theo config / agent-team.secret)")
+    tk.add_argument("id", help="mã ticket hoặc link"), tk.add_argument("--jira", action="store_true"), tk.add_argument("--git", action="store_true")
     ex = sp.add_parser("export", help="`modules`: ghi danh sách module của app ra file · `M-n --design <file>`: ghi task con của module ra file (fleet: tiến trình canh gửi lên board)")
     ex.add_argument("module"), ex.add_argument("--design")
     mc = sp.add_parser("merge-check", help="trước merge: rebase lên nhánh đích, in JSON MERGE_NGAY / CAN_IT / CAN_REVIEWER / CONFLICT")
