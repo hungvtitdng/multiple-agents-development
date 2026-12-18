@@ -1,6 +1,7 @@
 # Logic - <mã thẻ>: <tên việc>
 
-> Máy viết cho client đọc. Chỉ logic của task: không code, không tên file / hàm / bảng / cột / API, không từ kỹ thuật, không mã nội bộ. Giới hạn kỹ thuật viết thành hậu quả với người dùng (thời gian, chi phí, giới hạn). Mỗi dòng 1 ý. Client comment trên thẻ → máy sửa file này, không trả lời bằng comment.
+> Máy viết cho client đọc. Chỉ logic của task: không code, không tên file / hàm / bảng / cột / API, không mã nội bộ. Giới hạn kỹ thuật viết thành hậu quả với người dùng (thời gian, chi phí, giới hạn). Mỗi dòng 1 ý. Client comment trên thẻ → máy sửa file này, không trả lời bằng comment.
+> Ngôn ngữ theo `LOGIC_LANG` trong `.claude/agent-team.config` (trống = `vi`). `vi`: viết tiếng Việt, từ kỹ thuật cơ bản giữ nguyên tiếng Anh, không dịch (document, file, record, soft delete, hard delete, thumbnail, clone, log, link, upload, storage...); mỗi khái niệm dùng 1 từ trong cả file. `en`: viết cả file bằng tiếng Anh, kể cả tiêu đề mục và tên cột, giữ số mục.
 > Luật viết: mỗi dòng / ô 1 việc hoặc 1 quy tắc, ≤ 15 chữ. Viết việc phải làm, không kể diễn biến. Bỏ số liệu không làm đổi hành động, bỏ hậu quả hiển nhiên. Lý do chỉ ghi khi thiếu nó người đọc làm khác đi, ≤ 1 vế. Giữ đủ: con số, trạng thái, quyền, mọi trường hợp đặc biệt. Cắt chữ, không cắt quy tắc.
 
 ## Thay đổi lần này

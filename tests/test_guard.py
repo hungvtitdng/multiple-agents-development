@@ -357,6 +357,25 @@ for c in mcases:
     check(*c)
 total += len(mcases)
 
+_lg = "docs/agent-tasks/T-LG/design/logic.md"
+_ctx = os.path.join(mr, "docs/agent-tasks/T-LG/CONTEXT.md")
+os.makedirs(os.path.join(mr, "docs/agent-tasks/T-LG/design"))
+_kb_head = "# CONTEXT\n\n## KB đã đọc\n| File KB | Rút ra |\n|---|---|\n"
+for desc, ctx, tool, rel, exp in (
+        ("logic.md: chưa có CONTEXT.md → chặn", None, "Write", _lg, B),
+        ("logic.md: CONTEXT.md không có mục KB đã đọc → chặn", "# CONTEXT\n\n## File/module liên quan\n| a.rb | x | . |\n", "Write", _lg, B),
+        ("logic.md: mục KB đã đọc trống → chặn", _kb_head + "\n## Pattern\n| x | y |\n", "Write", _lg, B),
+        ("logic.md: mục KB đã đọc trống, ghi bằng Bash → chặn", _kb_head, "Bash", _lg, B),
+        ("logic.md: mục KB đã đọc có dòng → cho ghi", _kb_head + "| ../knowledge/rules.md | xoá file cần xác nhận |\n", "Write", _lg, OK),
+        ("logic.md: mục KB đã đọc có dòng → cho Edit", _kb_head + "| docs/ | KB trống |\n", "Edit", _lg, OK),
+        ("file design khác không bị cổng KB chặn", None, "Write", "docs/agent-tasks/T-LG/design/workflow.md", OK)):
+    if os.path.exists(_ctx):
+        os.remove(_ctx)
+    if ctx:
+        open(_ctx, "w", encoding="utf-8").write(ctx)
+    check(desc, tool, {"command": f"echo x > {rel}"} if tool == "Bash" else {"file_path": rel}, None, mr, exp)
+    total += 1
+
 
 def multi_post(desc, role, rel, text, exp_code, expect):
     global fail, total

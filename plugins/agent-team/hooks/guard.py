@@ -23,6 +23,8 @@ DESIGN_OWNERS = [
     (re.compile(r"^sequence\.md$"), {"solution-architect", "technical-architect"}),
 ]
 DOCS_DIR = "docs/agent-tasks/"
+LOGIC_RE = re.compile(r"^docs/agent-tasks/[^/]+/design/logic\.md$")
+KB_READ_RE = re.compile(r"(?ms)^## KB đã đọc[^\n]*\n(.*?)(?=^## |\Z)")
 OWNER_ZONE = {"backend-dev": "be", "frontend-dev": "fe", "test-executor": "test"}
 _BA = {"business-analyst"}
 _ARCH = {"solution-architect", "technical-architect"}
@@ -664,6 +666,22 @@ def check_docs(path, cwd, role):
         why = docs_verdict(rel, role, cwd)
         if why:
             block(why)
+
+
+def check_logic_kb(path, cwd):
+    rel = docs_rel(path, cwd)
+    if not rel or not LOGIC_RE.match(rel):
+        return
+    ctx = os.path.join(os.path.dirname(os.path.dirname(full_path(path, cwd))), "CONTEXT.md")
+    try:
+        text = open(ctx, encoding="utf-8", errors="ignore").read()
+    except OSError:
+        text = ""
+    m = KB_READ_RE.search(text)
+    rows = [l for l in (m.group(1) if m else "").splitlines() if l.lstrip().startswith("|")][2:]
+    if not any(l.strip().strip("|").split("|")[0].strip() for l in rows):
+        block("chưa được viết logic.md: CONTEXT.md của task chưa có dòng nào ở mục `## KB đã đọc`. "
+              "Gọi Scout đọc KB (`docs/` + `KB_PATHS`), mỗi file KB đã mở ghi 1 dòng")
 
 
 def check_readonly_write(path, cwd, role):
@@ -1825,12 +1843,14 @@ def main():
         for tgt in bash_write_targets(cmd):
             check_migration_new(tgt, cwd)
             check_stage(tgt, cwd)
+            check_logic_kb(tgt, cwd)
             check_owner(tgt, cwd, role)
             check_docs(tgt, cwd, role)
 
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         check_migration_new(path, cwd)
         check_stage(path, cwd)
+        check_logic_kb(path, cwd)
         if not role and tool == "Write" and path.replace("\\", "/").endswith(".agent-team/stage"):
             check_stage_change((ti.get("content") or "").strip().upper(), cwd)
 

@@ -18,6 +18,9 @@ REPOS=
 # Thư mục tài liệu của agent-team (KB, task, product, testing...), tính từ repo chính. Mặc định docs.
 # Đổi khi muốn tách khỏi docs/ có sẵn, vd DOCS_ROOT=kevin-docs. Prompt vẫn ghi `docs/...` = `<DOCS_ROOT>/...`.
 DOCS_ROOT=docs
+# KB có sẵn nằm ngoài DOCS_ROOT (kể cả ngoài repo), cách nhau bằng dấu cách, tính từ repo chính. Scout bắt buộc đọc cùng docs/.
+# Ví dụ: KB_PATHS="../knowledge"
+KB_PATHS=
 
 # Đường dẫn code (guard dùng để khóa: dev chỉ sửa BE/FE của mình, Tester chỉ sửa test)
 BE_PATHS="app lib config db/migrate"
@@ -86,6 +89,9 @@ LESSONS_PATH=docs/LESSONS.md
 # Mức hỏi khi yêu cầu mơ hồ (task.md mục 5b). Để trống = không hỏi, team tự giả định.
 # none | major (chỉ hỏi điểm mức CAO: tiền, quyền, dữ liệu, quy tắc cốt lõi) | all. Dòng `Mức hỏi: ..` trong yêu cầu của task ghi đè.
 ASK_LEVEL=
+
+# Ngôn ngữ viết logic.md (brainstorm): vi (mặc định) = tiếng Việt, từ kỹ thuật cơ bản (document, file, soft delete...) giữ tiếng Anh · en = cả file tiếng Anh.
+LOGIC_LANG=vi
 
 # Agent im lặng (không dùng tool) quá số phút này thì coi là treo: board.py wait / status / status line báo ⚠.
 # Lệnh có `timeout N` thì ngưỡng theo N. Việc chạy lâu mà vẫn dùng tool (vẽ nhiều màn) không bị coi là treo.

@@ -10,7 +10,8 @@ Mục tiêu: các agent khác **không phải tự quét lại repo**. Bash ch�
 
 ## Việc 1: CONTEXT.md cho một task (Lead giao)
 - **Kết thúc:** việc dài báo `board.py progress`; xong thì `board.py done <task-id> --role scout --body "<≤ 5 dòng>"` rồi **kết thúc ngay**, không post lại, không chờ Lead (skill `agent-team:debate-board` mục 5).
-Đọc `docs/` (KB) trước, rồi đọc repo đúng phần liên quan task. Ghi `docs/agent-tasks/<task-id>/CONTEXT.md`, **≤ 1 trang**, theo mẫu `.claude/agent-team/templates/CONTEXT.md`:
+**Đọc KB trước, bắt buộc:** `docs/` + mọi thư mục trong `KB_PATHS` của config (KB nằm ngoài `docs/`, kể cả ngoài repo). Mở mục lục của từng thư mục (README / index, không có thì liệt kê file), `Read` các file liên quan task. Tìm bằng ngôn ngữ KB / code đang viết (viết tiếng Anh → tìm từ tiếng Anh, tiếng Việt → từ tiếng Việt), kèm từ đồng nghĩa và từ trong `docs/glossary.md`. **Không kết luận "KB không có" từ 1 lần grep.** Rồi đọc repo đúng phần liên quan task. Ghi `docs/agent-tasks/<task-id>/CONTEXT.md`, **≤ 1 trang**, theo mẫu `.claude/agent-team/templates/CONTEXT.md`:
+0. **KB đã đọc** (đứng đầu file): mỗi file KB đã mở 1 dòng `file | rút ra quy tắc / dữ kiện gì`; không liên quan thì ghi `không liên quan` + từ đã tìm; KB trống thì 1 dòng `<thư mục> | KB trống`. Mục này trống → hook chặn Lead viết `logic.md`.
 1. File/module liên quan (đường dẫn thật, 1 dòng mỗi file nói nó làm gì).
 2. Pattern đang dùng + 1-2 file mẫu nên bắt chước.
 3. Schema/bảng DB liên quan, API/route liên quan.

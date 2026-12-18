@@ -2,6 +2,12 @@
 
 > Scout ghi, ≤ 1 trang. Mọi agent đọc file này, không tự quét lại repo. Nhãn: Verified / Unverified / Assumption.
 
+## KB đã đọc
+> Bắt buộc, đọc trước code. Mỗi file KB đã mở 1 dòng (`docs/` + `KB_PATHS`). Không liên quan thì ghi `không liên quan` + từ đã tìm. KB trống: 1 dòng `<thư mục> | KB trống`. Mục này trống thì hook chặn viết `logic.md`.
+
+| File KB | Rút ra (quy tắc / dữ kiện) |
+|---|---|
+
 ## File/module liên quan
 | Đường dẫn | Làm gì | Repo |
 |---|---|---|
